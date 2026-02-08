@@ -495,6 +495,14 @@
                 </div>
                 <div id="leaderboardList"></div>
             </div>
+            <!-- Expanded lineup view below leaderboard -->
+            <div id="lineupDetail" style="display:none; margin-top:1rem; background:var(--card-bg); border-radius:12px; border:1px solid var(--border-color); padding:1rem; overflow-x:auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                    <h3 id="lineupDetailTitle" style="font-weight:700; margin:0;">Lineup</h3>
+                    <button onclick="document.getElementById('lineupDetail').style.display='none'" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:var(--text-muted);">&times;</button>
+                </div>
+                <div id="lineupDetailContent" style="min-width:900px; width:max-content;"></div>
+            </div>
         </div>
 
         <div id="myentryTab" class="my-entry-tab">
@@ -1048,12 +1056,15 @@
                 const data = await response.json();
 
                 if (data.success) {
+                    // Store leaderboard data for lineup viewing
+                    window._leaderboardData = data.leaderboard;
+
                     const container = document.getElementById('leaderboardList');
                     const myUserId = currentUser?._id?.toString() || currentUser?.userId;
-                    container.innerHTML = data.leaderboard.map(entry => {
+                    container.innerHTML = data.leaderboard.map((entry, idx) => {
                         const isMine = myUserId && entry.userId === myUserId;
                         return `
-                        <div class="leaderboard-row${isMine ? ' my-entry' : ''}" style="${isMine ? 'background:rgba(139,0,0,0.05); cursor:pointer;' : ''}" ${isMine && entry.entryId ? `onclick="viewLeaderboardEntry('${entry.entryId}')"` : ''}>
+                        <div class="leaderboard-row" style="cursor:pointer; ${isMine ? 'background:rgba(139,0,0,0.05);' : ''}" onclick="showLineupDetail(${idx})">
                             <span class="rank">${entry.rank}</span>
                             <span>${entry.username}${isMine ? ' (you)' : ''}</span>
                             <span class="points">${entry.totalPoints}</span>
@@ -1319,6 +1330,38 @@
                 userEntry = userEntries[idx];
                 document.querySelector('[data-tab="myentry"]').click();
             }
+        }
+
+        function showLineupDetail(leaderboardIdx) {
+            const entry = window._leaderboardData?.[leaderboardIdx];
+            if (!entry || !entry.lineup) return;
+
+            document.getElementById('lineupDetailTitle').textContent = `${entry.username} - ${entry.totalPoints} pts`;
+            const container = document.getElementById('lineupDetailContent');
+
+            const gridStyle = 'display:grid; grid-template-columns: 50px 1fr 80px; gap:0.75rem; padding:0.5rem; align-items:center;';
+            let html = `
+                <div style="${gridStyle} font-weight:700; font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; background:var(--dark-bg); border-radius:4px 4px 0 0;">
+                    <span>POS</span>
+                    <span>PLAYER</span>
+                    <span style="text-align:center;">FPTS</span>
+                </div>
+            `;
+
+            html += entry.lineup.map(p => `
+                <div style="${gridStyle} border-bottom:1px solid var(--border-color); font-size:0.9rem;">
+                    <span style="background:var(--accent-color); color:white; padding:0.25rem 0.5rem; border-radius:4px; font-size:0.75rem; font-weight:700; text-align:center;">${p.position}</span>
+                    <div>
+                        <div style="font-weight:600;">${p.playerName}</div>
+                        <div style="font-size:0.75rem; color:var(--text-muted);">${p.playerPosition || ''} - $${(p.salary || 0).toLocaleString()}</div>
+                    </div>
+                    <span style="font-weight:700; text-align:center; ${p.points > 0 ? 'color:var(--success-color);' : ''}">${p.points || 0}</span>
+                </div>
+            `).join('');
+
+            container.innerHTML = html;
+            document.getElementById('lineupDetail').style.display = 'block';
+            document.getElementById('lineupDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
         function startScoreRefresh() {

@@ -18,7 +18,7 @@
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1980537474373781" crossorigin="anonymous"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Block Pool - PhillySports.com</title>
+    <title>Block Pools - PhillySports.com</title>
     <link rel="icon" type="image/png" href="/logo.png">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -106,11 +106,11 @@
         .grid-container { background: var(--card-bg); border-radius: 12px; border: 1px solid var(--border-color); padding: 1rem; overflow-x: auto; }
         .grid-title { font-weight: 700; margin-bottom: 1rem; text-align: center; }
 
-        .squares-grid { display: inline-block; width: 100%; max-width: calc(11 * 65px); }
+        .squares-grid { display: inline-block; width: 100%; max-width: calc(11 * 90px); }
         .grid-row { display: flex; }
-        .grid-cell { width: 65px; height: 65px; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 600; cursor: pointer; transition: all 0.15s; position: relative; text-align: center; line-height: 1.1; padding: 2px; word-break: break-all; }
+        .grid-cell { width: 90px; height: 90px; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; cursor: pointer; transition: all 0.15s; position: relative; text-align: center; line-height: 1.1; padding: 4px; word-break: break-all; }
         .grid-cell:hover:not(.taken):not(.header-cell) { background: rgba(139,0,0,0.1); }
-        .grid-cell.header-cell { background: var(--header-bg); font-weight: 700; cursor: default; }
+        .grid-cell.header-cell { background: var(--header-bg); font-weight: 700; cursor: default; font-size: 1.95rem; }
         .grid-cell.corner { background: var(--dark-bg); }
         .grid-cell.taken { background: var(--border-color); cursor: default; }
         .grid-cell.mine { background: rgba(46,125,50,0.2); border-color: var(--success-color); }
@@ -141,12 +141,14 @@
         .message.error { background: rgba(211,47,47,0.1); color: #d32f2f; }
 
         @media (max-width: 768px) {
-            .squares-grid { max-width: calc(11 * 55px); }
-            .grid-cell { width: 55px; height: 55px; font-size: 0.55rem; }
+            .squares-grid { max-width: calc(11 * 75px); }
+            .grid-cell { width: 75px; height: 75px; font-size: 1.1rem; }
+            .grid-cell.header-cell { font-size: 1.65rem; }
         }
         @media (max-width: 600px) {
-            .squares-grid { max-width: calc(11 * 45px); }
-            .grid-cell { width: 45px; height: 45px; font-size: 0.5rem; }
+            .squares-grid { max-width: calc(11 * 60px); }
+            .grid-cell { width: 60px; height: 60px; font-size: 1rem; }
+            .grid-cell.header-cell { font-size: 1.5rem; }
             .score-display { gap: 1rem; }
             .score-value { font-size: 1.75rem; }
         }
