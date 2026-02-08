@@ -526,6 +526,8 @@
         let searchQuery = '';
 
         let userEntry = null;
+        let userEntries = [];
+        let activeEntryIndex = 0;
         let scoreRefreshInterval = null;
 
         // Tab switching
@@ -537,6 +539,8 @@
                 document.getElementById('lineupTab').style.display = tab === 'lineup' ? 'block' : 'none';
                 document.getElementById('leaderboardTab').style.display = tab === 'leaderboard' ? 'block' : 'none';
                 document.getElementById('myentryTab').classList.toggle('active', tab === 'myentry');
+                // Hide salary cap on non-lineup tabs
+                document.querySelector('.salary-cap').style.display = tab === 'lineup' ? 'block' : 'none';
                 if (tab === 'leaderboard') loadLeaderboard();
                 if (tab === 'myentry') loadMyEntry();
             });
@@ -586,9 +590,44 @@
                 buildLineupSlots();
                 loadPlayers(); // This will also build position filters after loading
 
-                // If user has an entry, load it and show My Entry tab
-                if (data.userEntry) {
+                // If user has entries, load them and show My Entry tab
+                if (data.userEntries && data.userEntries.length > 0) {
+                    userEntries = data.userEntries;
+                    userEntry = userEntries[0]; // Best scoring entry
+                    activeEntryIndex = 0;
+                    document.getElementById('myEntryTab').style.display = 'block';
+
+                    // Load first entry lineup into builder
+                    for (const player of userEntry.lineup) {
+                        lineup[player.position] = {
+                            playerId: player.playerId,
+                            playerName: player.playerName,
+                            salary: player.salary,
+                            position: player.playerPosition,
+                            team: player.team || player.teamAbbreviation || ''
+                        };
+                    }
+                    updateLineupDisplay();
+
+                    // If contest is live or completed, auto-switch to My Entry tab and hide lineup builder
+                    if (contest.status === 'live' || contest.status === 'completed') {
+                        // Hide the Build Lineup tab button and salary cap
+                        document.querySelector('[data-tab="lineup"]').style.display = 'none';
+                        document.querySelector('.salary-cap').style.display = 'none';
+                        document.querySelector('[data-tab="myentry"]').click();
+
+                        // Start auto-refresh for live contests
+                        if (contest.status === 'live') {
+                            startScoreRefresh();
+                        }
+                    } else {
+                        showMessage('Your lineup is loaded. Edit players and click Update Lineup to save changes.', 'success');
+                    }
+                } else if (data.userEntry) {
+                    // Backward compat: single entry
+                    userEntries = [data.userEntry];
                     userEntry = data.userEntry;
+                    activeEntryIndex = 0;
                     document.getElementById('myEntryTab').style.display = 'block';
 
                     for (const player of data.userEntry.lineup) {
@@ -602,17 +641,21 @@
                     }
                     updateLineupDisplay();
 
-                    // If contest is live or completed, auto-switch to My Entry tab
                     if (contest.status === 'live' || contest.status === 'completed') {
+                        document.querySelector('[data-tab="lineup"]').style.display = 'none';
+                        document.querySelector('.salary-cap').style.display = 'none';
                         document.querySelector('[data-tab="myentry"]').click();
-
-                        // Start auto-refresh for live contests
-                        if (contest.status === 'live') {
-                            startScoreRefresh();
-                        }
+                        if (contest.status === 'live') startScoreRefresh();
                     } else {
-                        showMessage('Your lineup is submitted. Contest starts soon!', 'success');
+                        showMessage('Your lineup is loaded. Edit players and click Update Lineup to save changes.', 'success');
                     }
+                }
+
+                // If contest is live/completed and user has NO entries, hide lineup builder and show leaderboard
+                if (!userEntry && (contest.status === 'live' || contest.status === 'completed')) {
+                    document.querySelector('[data-tab="lineup"]').style.display = 'none';
+                    document.querySelector('.salary-cap').style.display = 'none';
+                    document.querySelector('[data-tab="leaderboard"]').click();
                 }
 
                 updateSubmitButton();
@@ -892,6 +935,8 @@
             const underCap = totalSalary <= contest.salaryCap;
             const isOpen = contest.status === 'upcoming' && !contest.isLocked;
             const isLoggedIn = !!currentUser;
+            const isUpdate = !!userEntry;
+            const canAddMore = userEntries.length < (contest.maxEntries || 3);
 
             btn.disabled = !isComplete || !underCap || !isOpen || !isLoggedIn;
 
@@ -899,7 +944,36 @@
             else if (!isOpen) btn.textContent = 'Contest Locked';
             else if (!isComplete) btn.textContent = `Fill All Positions (${filledCount}/${requiredCount})`;
             else if (!underCap) btn.textContent = 'Over Salary Cap';
-            else btn.textContent = contest.entryFee > 0 ? `Submit (${contest.entryFee} DD)` : 'Submit Lineup';
+            else if (isUpdate) btn.textContent = 'Update Lineup';
+            else btn.textContent = contest.entryFee > 0 ? `Submit New Entry (${contest.entryFee} DD)` : 'Submit New Entry';
+
+            // Show "New Entry" button if user has entries and can add more
+            let newEntryBtn = document.getElementById('newEntryBtn');
+            if (isUpdate && canAddMore && isOpen) {
+                if (!newEntryBtn) {
+                    newEntryBtn = document.createElement('button');
+                    newEntryBtn.id = 'newEntryBtn';
+                    newEntryBtn.className = 'submit-btn';
+                    newEntryBtn.style.cssText = 'margin-top:0.5rem; background:var(--success-color);';
+                    newEntryBtn.addEventListener('click', startNewEntry);
+                    btn.parentElement.appendChild(newEntryBtn);
+                }
+                newEntryBtn.textContent = contest.entryFee > 0
+                    ? `+ New Entry (${contest.entryFee} DD)`
+                    : '+ New Entry';
+                newEntryBtn.style.display = 'block';
+            } else if (newEntryBtn) {
+                newEntryBtn.style.display = 'none';
+            }
+        }
+
+        function startNewEntry() {
+            // Clear lineup and unlink from existing entry
+            userEntry = null;
+            lineup = {};
+            updateLineupDisplay();
+            renderPlayers();
+            showMessage('Build a new lineup and submit a new entry.', 'success');
         }
 
         document.getElementById('submitBtn').addEventListener('click', submitLineup);
@@ -919,19 +993,46 @@
                 team: player.team || player.teamAbbreviation || ''
             }));
 
+            const body = { lineup: lineupArray };
+            if (userEntry) {
+                body.entryId = userEntry._id;
+            }
+
             try {
                 const response = await fetch(`/api/fantasy/contests/${contestId}/enter`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     credentials: 'include',
-                    body: JSON.stringify({ lineup: lineupArray })
+                    body: JSON.stringify(body)
                 });
 
                 const data = await response.json();
 
                 if (data.success) {
-                    showMessage('Lineup submitted successfully!', 'success');
-                    setTimeout(() => window.location.href = '/fantasy.html', 2000);
+                    showMessage(data.message || 'Lineup submitted!', 'success');
+                    if (data.entry) {
+                        userEntry = data.entry;
+                        // Refresh entries list
+                        if (!userEntries.find(e => e._id === data.entry._id)) {
+                            userEntries.push(data.entry);
+                        }
+                        activeEntryIndex = userEntries.findIndex(e => e._id === data.entry._id);
+                        if (activeEntryIndex === -1) activeEntryIndex = userEntries.length - 1;
+                    }
+                    // Reload contest data to get fresh entry list
+                    const refreshResp = await fetch(`/api/fantasy/contests/${contestId}`, { credentials: 'include' });
+                    const refreshData = await refreshResp.json();
+                    if (refreshData.success && refreshData.userEntries) {
+                        userEntries = refreshData.userEntries;
+                        contest = refreshData.contest;
+                        // Update pot display
+                        const basePot = 500;
+                        const currentPot = basePot + (contest.entryFee || 0) * (contest.entryCount || 0);
+                        document.getElementById('contestMeta').querySelector('span:nth-child(1)').textContent = `${contest.entryCount || 0} Entries`;
+                        document.getElementById('contestMeta').querySelector('span:nth-child(2)').textContent = `Pot: ${currentPot} DD`;
+                    }
+                    document.getElementById('myEntryTab').style.display = 'block';
+                    updateSubmitButton();
                 } else {
                     showMessage(data.error || 'Failed to submit lineup', 'error');
                 }
@@ -948,20 +1049,23 @@
 
                 if (data.success) {
                     const container = document.getElementById('leaderboardList');
-                    container.innerHTML = data.leaderboard.map(entry => `
-                        <div class="leaderboard-row">
+                    const myUserId = currentUser?._id?.toString() || currentUser?.userId;
+                    container.innerHTML = data.leaderboard.map(entry => {
+                        const isMine = myUserId && entry.userId === myUserId;
+                        return `
+                        <div class="leaderboard-row${isMine ? ' my-entry' : ''}" style="${isMine ? 'background:rgba(139,0,0,0.05); cursor:pointer;' : ''}" ${isMine && entry.entryId ? `onclick="viewLeaderboardEntry('${entry.entryId}')"` : ''}>
                             <span class="rank">${entry.rank}</span>
-                            <span>${entry.username}</span>
+                            <span>${entry.username}${isMine ? ' (you)' : ''}</span>
                             <span class="points">${entry.totalPoints}</span>
-                        </div>
-                    `).join('') || '<div style="padding: 1rem; color: var(--text-muted);">No entries yet</div>';
+                        </div>`;
+                    }).join('') || '<div style="padding: 1rem; color: var(--text-muted);">No entries yet</div>';
 
-                    // Update user's rank in My Entry tab
-                    if (currentUser && data.leaderboard) {
-                        const myRank = data.leaderboard.find(e => e.userId === currentUser._id?.toString() || e.userId === currentUser.userId);
-                        if (myRank) {
-                            document.getElementById('myEntryRank').textContent = `Rank: #${myRank.rank} of ${data.leaderboard.length}`;
-                        }
+                    // Update user's rank in My Entry tab using active entry
+                    if (currentUser && data.userEntries && data.userEntries.length > 0) {
+                        const activeEntry = data.userEntries[activeEntryIndex] || data.userEntries[0];
+                        document.getElementById('myEntryRank').textContent = `Rank: #${activeEntry.rank} of ${data.totalEntries}`;
+                    } else if (currentUser && data.userEntry) {
+                        document.getElementById('myEntryRank').textContent = `Rank: #${data.userEntry.rank} of ${data.totalEntries}`;
                     }
                 }
             } catch (error) {
@@ -970,14 +1074,19 @@
         }
 
         async function loadMyEntry() {
-            if (!userEntry) return;
+            if (!userEntry && userEntries.length === 0) return;
 
             try {
                 // Fetch fresh entry data with scores
                 const response = await fetch(`/api/fantasy/contests/${contestId}`, { credentials: 'include' });
                 const data = await response.json();
 
-                if (data.success && data.userEntry) {
+                if (data.success && data.userEntries && data.userEntries.length > 0) {
+                    userEntries = data.userEntries;
+                    userEntry = userEntries[activeEntryIndex] || userEntries[0];
+                    renderMyEntry();
+                } else if (data.success && data.userEntry) {
+                    userEntries = [data.userEntry];
                     userEntry = data.userEntry;
                     renderMyEntry();
                 }
@@ -989,11 +1098,25 @@
             }
         }
 
+        function switchEntry(index) {
+            activeEntryIndex = index;
+            userEntry = userEntries[index];
+            renderMyEntry();
+        }
+
         function renderMyEntry() {
             if (!userEntry) return;
 
             const totalPoints = userEntry.totalPoints || 0;
             document.getElementById('myEntryScore').textContent = `${totalPoints} pts`;
+
+            // Update header to show which entry
+            const headerEl = document.querySelector('#myentryTab h3');
+            if (headerEl) {
+                headerEl.textContent = userEntries.length > 1
+                    ? `My Entry (${activeEntryIndex + 1} of ${userEntries.length})`
+                    : 'My Entry';
+            }
 
             const container = document.getElementById('myEntryLineup');
 
@@ -1024,9 +1147,21 @@
                 statHeaders = ['Stat1', 'Stat2', 'Stat3', 'Stat4', 'Stat5', 'Stat6', 'Stat7', 'Stat8'];
             }
 
-            // Header row - inline grid styles to ensure they always work
+            // Entry selector tabs when multiple entries
             const gridStyle = 'display:grid; grid-template-columns: 50px 200px repeat(8, 70px) 80px; gap:0.75rem; padding:0.75rem 0.5rem; align-items:center;';
-            let html = `
+            let html = '';
+            if (userEntries.length > 1) {
+                html += '<div style="display:flex; gap:0.5rem; margin-bottom:1rem;">';
+                userEntries.forEach((entry, i) => {
+                    const isActive = i === activeEntryIndex;
+                    const pts = entry.totalPoints || 0;
+                    html += `<button onclick="switchEntry(${i})" style="padding:0.5rem 1rem; border-radius:6px; border:1px solid ${isActive ? 'var(--accent-color)' : 'var(--border-color)'}; background:${isActive ? 'var(--accent-color)' : 'var(--dark-bg)'}; color:${isActive ? '#fff' : 'var(--text-primary)'}; font-weight:600; cursor:pointer;">Entry ${i + 1} (${pts} pts)</button>`;
+                });
+                html += '</div>';
+            }
+
+            // Header row - inline grid styles to ensure they always work
+            html += `
                 <div style="${gridStyle} font-weight:700; font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; background:var(--dark-bg); border-radius:4px 4px 0 0;">
                     <span>POS</span>
                     <span>PLAYER</span>
@@ -1174,6 +1309,15 @@
             } else {
                 statusEl.className = 'entry-status-upcoming';
                 statusEl.innerHTML = 'Contest starts when first game locks';
+            }
+        }
+
+        function viewLeaderboardEntry(entryId) {
+            const idx = userEntries.findIndex(e => e._id === entryId);
+            if (idx !== -1) {
+                activeEntryIndex = idx;
+                userEntry = userEntries[idx];
+                document.querySelector('[data-tab="myentry"]').click();
             }
         }
 

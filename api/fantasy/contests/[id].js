@@ -64,20 +64,17 @@ export default async function handler(req, res) {
             return res.status(404).json({ error: 'Contest not found' });
         }
 
-        // Get user's entry if logged in
-        let userEntry = null;
+        // Get ALL user entries if logged in
+        let userEntries = [];
         let userEntryCount = 0;
         const user = await authenticate(req);
         if (user) {
             const entriesCollection = await getCollection('fantasy_entries');
-            userEntry = await entriesCollection.findOne({
+            userEntries = await entriesCollection.find({
                 contestId: new ObjectId(id),
                 userId: user._id
-            });
-            userEntryCount = await entriesCollection.countDocuments({
-                contestId: new ObjectId(id),
-                userId: user._id
-            });
+            }).sort({ totalPoints: -1 }).toArray();
+            userEntryCount = userEntries.length;
         }
 
         // Get top entries for leaderboard preview (if contest has started)
@@ -95,22 +92,20 @@ export default async function handler(req, res) {
         const now = new Date();
         const isLocked = now >= new Date(contest.locksAt);
 
-        // Format user entry with player points and stats
-        let formattedUserEntry = null;
-        if (userEntry) {
-            formattedUserEntry = {
-                ...userEntry,
-                totalPoints: userEntry.totalPoints || 0,
-                lineup: userEntry.lineup.map(p => {
-                    const playerPts = userEntry.playerPoints?.find(pp => pp.playerId === p.playerId);
-                    return {
-                        ...p,
-                        points: playerPts?.points || 0,
-                        stats: playerPts?.stats || null // Include the raw stats for display
-                    };
-                })
-            };
-        }
+        // Format ALL user entries with player points and stats
+        const formattedUserEntries = userEntries.map(entry => ({
+            ...entry,
+            _id: entry._id.toString(),
+            totalPoints: entry.totalPoints || 0,
+            lineup: entry.lineup.map(p => {
+                const playerPts = entry.playerPoints?.find(pp => pp.playerId === p.playerId);
+                return {
+                    ...p,
+                    points: playerPts?.points || 0,
+                    stats: playerPts?.stats || null
+                };
+            })
+        }));
 
         return res.status(200).json({
             success: true,
@@ -119,7 +114,8 @@ export default async function handler(req, res) {
                 isLocked,
                 canEnter: !isLocked && contest.status === 'upcoming' && contest.entryCount < contest.maxTotalEntries
             },
-            userEntry: formattedUserEntry,
+            userEntry: formattedUserEntries[0] || null,
+            userEntries: formattedUserEntries,
             userEntryCount,
             canEnterMore: userEntryCount < contest.maxEntries && !isLocked,
             topEntries: topEntries.map(e => ({

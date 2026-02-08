@@ -486,10 +486,7 @@
                                 <div class="entry-fee">${contest.entryFee === 0 ? 'FREE' : contest.entryFee + ' DD Entry'}</div>
                             </div>
                             <div class="contest-action">
-                                ${canEnter ?
-                                    `<a href="/fantasy-contest.html?id=${contest._id}" class="enter-btn">Enter</a>` :
-                                    `<a href="/fantasy-contest.html?id=${contest._id}" class="enter-btn" style="background: var(--text-muted);">View</a>`
-                                }
+                                <a href="/fantasy-contest.html?id=${contest._id}" class="enter-btn">${contest.status === 'upcoming' ? 'Enter' : 'View'}</a>
                                 <span class="entries-count">${contest.entryCount || 0} entries</span>
                             </div>
                         </div>

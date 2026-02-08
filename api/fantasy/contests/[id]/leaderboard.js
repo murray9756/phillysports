@@ -45,6 +45,18 @@ export default async function handler(req, res) {
             .limit(parseInt(limit))
             .toArray();
 
+        // Count entries per user to number duplicates
+        const userEntryCounts = {};
+        const userEntryIndex = {};
+        for (const entry of entries) {
+            const uname = entry.username;
+            userEntryCounts[uname] = (userEntryCounts[uname] || 0) + 1;
+        }
+        // Track current index per username
+        for (const uname of Object.keys(userEntryCounts)) {
+            userEntryIndex[uname] = 0;
+        }
+
         // Add rank to entries with player points
         const rankedEntries = entries.map((entry, index) => {
             const playerPointsMap = {};
@@ -53,10 +65,18 @@ export default async function handler(req, res) {
                     playerPointsMap[pp.playerId] = pp.points;
                 }
             }
+            // Number duplicate usernames
+            const uname = entry.username;
+            userEntryIndex[uname]++;
+            const displayName = userEntryCounts[uname] > 1
+                ? `${uname} (${userEntryIndex[uname]})`
+                : uname;
+
             return {
                 rank: parseInt(offset) + index + 1,
+                entryId: entry._id.toString(),
                 userId: entry.userId?.toString(),
-                username: entry.username,
+                username: displayName,
                 totalPoints: entry.totalPoints || 0,
                 lineup: entry.lineup.map(p => ({
                     position: p.position,
@@ -70,24 +90,12 @@ export default async function handler(req, res) {
             };
         });
 
-        // Get user's entry if logged in
-        let userEntry = null;
-        let userRank = null;
+        // Get user's entries if logged in
+        let userEntryRanks = [];
         const user = await authenticate(req);
         if (user) {
-            userEntry = await entriesCollection.findOne({
-                contestId: new ObjectId(id),
-                userId: user._id
-            });
-
-            if (userEntry) {
-                // Calculate user's rank
-                const higherScores = await entriesCollection.countDocuments({
-                    contestId: new ObjectId(id),
-                    totalPoints: { $gt: userEntry.totalPoints }
-                });
-                userRank = higherScores + 1;
-            }
+            // Find all of this user's entries in the ranked list
+            userEntryRanks = rankedEntries.filter(e => e.userId === user._id?.toString());
         }
 
         return res.status(200).json({
@@ -103,18 +111,8 @@ export default async function handler(req, res) {
             },
             leaderboard: rankedEntries,
             totalEntries,
-            userEntry: userEntry ? {
-                rank: userRank,
-                totalPoints: userEntry.totalPoints || 0,
-                lineup: userEntry.lineup.map(p => {
-                    const pts = userEntry.playerPoints?.find(pp => pp.playerId === p.playerId);
-                    return {
-                        ...p,
-                        points: pts?.points || 0
-                    };
-                }),
-                payout: userEntry.payout || 0
-            } : null
+            userEntry: userEntryRanks[0] || null,
+            userEntries: userEntryRanks
         });
     } catch (error) {
         console.error('Leaderboard error:', error);
