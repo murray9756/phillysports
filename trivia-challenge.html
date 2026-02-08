@@ -220,9 +220,11 @@
             border-radius: 6px;
             margin-bottom: 0.5rem;
             cursor: pointer;
-            transition: background 0.2s;
+            transition: background 0.2s, color 0.2s;
+            color: var(--text-primary);
+            background: var(--card-bg);
         }
-        .search-result:hover { background: var(--border-color); }
+        .search-result:hover { background: var(--accent-color); color: #fff; }
 
         /* Matchmaking status */
         .matchmaking-status {

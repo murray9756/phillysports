@@ -462,7 +462,7 @@
                             <div class="card-body">
                                 <div class="odds-row">
                                     <span class="odds-label">Spread</span>
-                                    <span class="odds-value">${game.homeTeam.abbr} ${formatSpread(game.odds.spread)}</span>
+                                    <span class="odds-value">${typeof game.odds.spread === 'string' ? game.odds.spread : game.homeTeam.abbr + ' ' + formatSpread(game.odds.spread)}</span>
                                 </div>
                                 <div class="odds-row">
                                     <span class="odds-label">Over/Under</span>
