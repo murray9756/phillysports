@@ -1,4 +1,5 @@
 # robots.txt for PhillySports.com
+# Deployment test: Dec 24, 2026
 
 User-agent: *
 Allow: /
