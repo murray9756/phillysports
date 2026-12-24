@@ -12,17 +12,48 @@ PhillEsports.com is the sister brand, the arcade next door. It shares the same c
 
 **Design test:** cover the logo. If the page could pass for Yahoo, ESPN or a sportsbook, it isn't done.
 
-## Current state (fill in after the audit)
+## Current state (Audit completed Dec 24, 2026)
 
-Believed to exist: accounts and sign-in, trivia, Diehard Dollars, leaderboard, poker, live scores and schedules, partly built Pick'em, news homepage, newsletter signup, Stripe, eBay affiliate links. Verify each one in the code.
+### Infrastructure
+- **Front end:** 46 HTML pages, vanilla JS (no framework), 5 JS modules (147KB), CSS variables for theming (light/dark/vintage), mobile-responsive
+- **Back end:** 308 Vercel serverless API endpoints, Node.js
+- **Database:** MongoDB Atlas, proper connection pooling (10 max), 5s timeout
+- **Sign-in:** JWT auth (7-day expiry), bcrypt (12 rounds), HttpOnly cookies, rate-limited (10 attempts/15 min)
+- **Hosting:** Vercel (CDN + Edge Functions), auto-deploy from GitHub main branch
+- **Scores and stats feed:** ESPN free API (replaced paid SportsDataIO), TheOddsAPI for betting odds, DraftKings for fantasy projections
+- **Commands:** `node server.js` (local dev on port 8000), `npm install` for dependencies
 
-- Front end: TBD
-- Back end: TBD
-- Database: TBD
-- Sign-in: TBD
-- Hosting, staging and deploy steps: TBD
-- Scores and stats feed: TBD
-- Commands to install, run, test and lint: TBD
+### Feature Status
+
+| Feature | Status | Health | V1 Action |
+|---------|--------|--------|-----------|
+| **Accounts** | Working | Solid | Keep, add neighborhood/teams |
+| **Trivia** | Working (1,167 questions) | Excellent | Keep, add weekly live |
+| **Diehard Dollars** | Working | Excellent | Keep (not Benjamins) |
+| **Leaderboard** | Working | Excellent | Rebuild around call records |
+| **Live Scores** | Working | Excellent | Keep (feeds calls) |
+| **Pick'em/Betting** | Partial | Needs work | Transform → Tonight's Card |
+| **Poker** | Working | Good | Move to PhillEsports |
+| **Fantasy** | Working | Good | Not in v1 scope |
+| **News Homepage** | Working | Good | Replace with Crowd Homepage |
+| **Newsletter** | Basic (file-based) | Poor | Needs proper service |
+| **eBay Affiliate** | Working | OK | Remove per plan |
+| **Stripe/PayPal** | Working | Solid | Keep for subscriptions |
+
+### What's Solid
+- Authentication and session management
+- Coin system with multipliers and audit trail
+- Real-time via Pusher (poker, trivia, game threads)
+- Responsive design, theme support
+- ESPN integration for live data
+
+### What's Fragile/Missing
+- No CSRF protection
+- Newsletter is file-based (needs Beehiiv)
+- DraftKings API is unofficial (could break)
+- No automated tests
+- Admin auth is client-side only
+- No Discord integration yet
 
 ## First task
 
