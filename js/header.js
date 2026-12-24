@@ -178,7 +178,7 @@
                         <span class="nav-item dropdown-trigger">Games <span class="dropdown-arrow">&#9660;</span></span>
                         <div class="dropdown-menu">
                             <a href="/fantasy.html">Fantasy</a>
-                            <a href="/pools.html">Pools</a>
+                            <a href="/pools.html">Block Pools</a>
                             <a href="/poker.html">Poker</a>
                             <a href="/trivia.html">Trivia</a>
                         </div>
@@ -271,7 +271,7 @@
                     </div>
                     <div class="mobile-nav-dropdown-menu">
                         <a href="/fantasy.html">Fantasy</a>
-                        <a href="/pools.html">Pools</a>
+                        <a href="/pools.html">Block Pools</a>
                         <a href="/poker.html">Poker</a>
                         <a href="/trivia.html">Trivia</a>
                     </div>

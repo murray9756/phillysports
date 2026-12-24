@@ -324,16 +324,21 @@ export default async function handler(req, res) {
                         continue;
                     }
 
+                    // Debug: capture matching info
+                    const debugEntries = [];
+
                     for (const entry of entries) {
                         let totalPoints = 0;
                         const playerPoints = [];
                         let playersWithStats = 0;
+                        const debugPlayers = [];
 
                         for (const player of entry.lineup) {
                             const playerId = player.playerId?.toString();
                             // Match by name+team key (ESPN stats are keyed by "name::team")
                             const playerKey = buildPlayerKey(player.playerName, player.team);
                             const stats = playerStats[playerKey] || null;
+                            debugPlayers.push({ name: player.playerName, team: player.team, key: playerKey, hasStats: !!stats });
 
                             if (!stats) {
                                 console.log(`No stats found for player ${player.playerName} (team: ${player.team}, key: ${playerKey})`);
@@ -378,7 +383,17 @@ export default async function handler(req, res) {
                         } else {
                             console.log(`Preserving existing scores for entry ${entry._id} (${entry.username}) - no new stats available`);
                         }
+                        debugEntries.push({ username: entry.username, playersWithStats, players: debugPlayers });
                     }
+
+                    // Add debug info to results
+                    if (!results.debugMatching) results.debugMatching = [];
+                    results.debugMatching.push({
+                        contest: contest.title,
+                        espnPlayerCount: playerCount,
+                        espnSampleKeys: Object.keys(playerStats).slice(0, 10),
+                        entries: debugEntries
+                    });
                 }
             } catch (error) {
                 console.error(`Error processing contest ${contest._id}:`, error);
@@ -392,7 +407,17 @@ export default async function handler(req, res) {
         return res.status(200).json({
             success: true,
             ...results,
-            scoredAt: now
+            scoredAt: now,
+            debug: {
+                contestCount: activeContests.length,
+                contests: activeContests.map(c => ({
+                    id: c._id,
+                    title: c.title,
+                    sport: c.sport,
+                    status: c.status,
+                    gameDate: c.gameDateString
+                }))
+            }
         });
     } catch (error) {
         console.error('Fantasy scoring error:', error);

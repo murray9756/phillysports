@@ -54,7 +54,7 @@ export default async function handler(req, res) {
         }
 
         const { id } = req.query;
-        const { lineup } = req.body;
+        const { lineup, entryId } = req.body;
 
         if (!id || !ObjectId.isValid(id)) {
             return res.status(400).json({ error: 'Invalid contest ID' });
@@ -82,22 +82,7 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Contest is not open for entries' });
         }
 
-        // Check entry count
-        const entriesCollection = await getCollection('fantasy_entries');
-        const userEntryCount = await entriesCollection.countDocuments({
-            contestId: new ObjectId(id),
-            userId: user._id
-        });
-
-        if (userEntryCount >= contest.maxEntries) {
-            return res.status(400).json({ error: `Maximum ${contest.maxEntries} entries allowed per user` });
-        }
-
-        if (contest.entryCount >= contest.maxTotalEntries) {
-            return res.status(400).json({ error: 'Contest is full' });
-        }
-
-        // Validate lineup positions
+        // Validate lineup positions (shared by update and new entry)
         const requiredPositions = {};
         for (const pos of contest.rosterPositions) {
             for (let i = 0; i < pos.count; i++) {
@@ -115,7 +100,6 @@ export default async function handler(req, res) {
                 return res.status(400).json({ error: 'Invalid lineup entry format' });
             }
 
-            // Check position is valid
             const slot = player.position;
             if (!requiredPositions[slot] && !Object.keys(requiredPositions).some(k => k.startsWith(slot))) {
                 return res.status(400).json({ error: `Invalid position: ${slot}` });
@@ -137,7 +121,6 @@ export default async function handler(req, res) {
             });
         }
 
-        // Check all positions filled
         const expectedSlots = Object.keys(requiredPositions).length;
         if (processedLineup.length !== expectedSlots) {
             return res.status(400).json({
@@ -145,11 +128,56 @@ export default async function handler(req, res) {
             });
         }
 
-        // Check salary cap
         if (totalSalary > contest.salaryCap) {
             return res.status(400).json({
                 error: `Salary cap exceeded. Total: $${totalSalary}, Cap: $${contest.salaryCap}`
             });
+        }
+
+        // UPDATE existing entry (no fee, no entry count change)
+        const entriesCollection = await getCollection('fantasy_entries');
+
+        if (entryId && ObjectId.isValid(entryId)) {
+            const existingEntry = await entriesCollection.findOne({
+                _id: new ObjectId(entryId),
+                contestId: new ObjectId(id),
+                userId: user._id
+            });
+
+            if (!existingEntry) {
+                return res.status(404).json({ error: 'Entry not found' });
+            }
+
+            await entriesCollection.updateOne(
+                { _id: new ObjectId(entryId) },
+                {
+                    $set: {
+                        lineup: processedLineup,
+                        totalSalary,
+                        updatedAt: new Date()
+                    }
+                }
+            );
+
+            return res.status(200).json({
+                success: true,
+                entry: { ...existingEntry, lineup: processedLineup, totalSalary },
+                message: 'Lineup updated successfully!'
+            });
+        }
+
+        // NEW entry - check limits and charge fee
+        const userEntryCount = await entriesCollection.countDocuments({
+            contestId: new ObjectId(id),
+            userId: user._id
+        });
+
+        if (userEntryCount >= contest.maxEntries) {
+            return res.status(400).json({ error: `Maximum ${contest.maxEntries} entries allowed per user` });
+        }
+
+        if (contest.entryCount >= contest.maxTotalEntries) {
+            return res.status(400).json({ error: 'Contest is full' });
         }
 
         // Check entry fee and free entry eligibility

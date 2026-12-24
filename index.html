@@ -2486,31 +2486,23 @@
             'Flyers': '&#127954;'
         };
 
+        // Source logos for fallback thumbnails (tier 2: between article image and category text)
         const sourceLogos = {
-            // Local Philly coverage
             'Crossing Broad': 'https://www.crossingbroad.com/wp-content/uploads/2023/01/cropped-CB-Logo-2023-1-192x192.png',
             'PhillyVoice Sports': 'https://media.phillyvoice.com/media/images/phillyvoice-social-default.2e16d0ba.fill-1200x630-c0.jpg',
             'NBC Sports Philadelphia': 'https://www.nbcsports.com/sites/rsnunited/files/favicons/rsn-philadelphia/apple-touch-icon.png',
             'Philadelphia Inquirer Sports': 'https://www.inquirer.com/apple-touch-icon.png',
-            'On Pattison': 'https://accessglobal.media.clients.ellingtoncms.com/static-4/assets/images/on-pattison-logo.png',
-            // Eagles
             'Bleeding Green Nation': 'https://cdn.vox-cdn.com/uploads/chorus_asset/file/7396113/bgn_icon.0.png',
             'Eagles Wire': 'https://eagleswire.usatoday.com/wp-content/uploads/sites/54/2023/08/cropped-usatoday-eagles-wire-site-icon-2.png?w=192',
-            // Phillies
             'The Good Phight': 'https://cdn.vox-cdn.com/uploads/chorus_asset/file/7396225/goodphight_icon.0.png',
             'Phillies Nation': 'https://www.philliesnation.com/wp-content/uploads/2023/02/cropped-PN-Site-Icon-192x192.png',
-            // Sixers
             'Liberty Ballers': 'https://cdn.vox-cdn.com/uploads/chorus_asset/file/7396183/libballers_icon.0.png',
             'Sixers Wire': 'https://sixerswire.usatoday.com/wp-content/uploads/sites/30/2023/08/cropped-usatoday-sixerswire-site-icon-1.png?w=192',
-            // Flyers
             'Broad Street Hockey': 'https://cdn.vox-cdn.com/uploads/chorus_asset/file/7396071/bsh_icon.0.png',
             'Flyers Nation': 'https://flyersnation.com/wp-content/uploads/2023/01/cropped-FlyersNation-Logo-Square-1-192x192.png',
-            // College
             'VU Hoops (Villanova)': 'https://cdn.vox-cdn.com/uploads/chorus_asset/file/23936828/236.png',
             'Black Shoe Diaries (Penn State)': 'https://cdn.vox-cdn.com/uploads/chorus_asset/file/7396055/bsd_icon.0.png',
-            // Esports
             'Dot Esports': 'https://dotesports.com/wp-content/uploads/2021/08/cropped-favicon-192x192.png',
-            // National
             'ESPN': 'https://a.espncdn.com/combiner/i?img=/i/espn/espn_logos/espn_red.png&w=80&h=80',
             'The Athletic': 'https://cdn.theathletic.com/app/themes/flavor-developer/assets/img/the-athletic-icon.png',
             'Yahoo Sports': 'https://s.yimg.com/cv/apiv2/social/images/yahoo_sports/social_share_logo.png',
@@ -2519,15 +2511,18 @@
             'Fox Sports': 'https://a57.foxsports.com/statics.foxsports.com/www.foxsports.com/content/uploads/2023/08/favicon-180.png'
         };
 
-        function getSourceLogo(source, fallbackEmoji) {
-            if (source && sourceLogos[source]) {
-                return `<img src="${sourceLogos[source]}" alt="${source}" style="max-width:60%;max-height:60%;object-fit:contain;">`;
+        // Build fallback: team label always rendered, source logo overlaid on top.
+        // If source logo fails, this.remove() reveals team label underneath.
+        function getSourceLogoHtml(source, teamTag) {
+            const team = teamTag || '';
+            const teamLabel = team.toUpperCase() || 'NEWS';
+            const labelSpan = `<span style="color:#fff;font-weight:700;font-size:0.7rem;text-align:center;line-height:1.2;padding:4px;text-shadow:0 1px 2px rgba(0,0,0,0.3);">${teamLabel}</span>`;
+
+            const logoUrl = source && sourceLogos[source] ? sourceLogos[source] : (!source ? sourceLogos['ESPN'] : null);
+            if (logoUrl) {
+                return labelSpan + `<img src="${logoUrl}" alt="" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;padding:15%;box-sizing:border-box;" onerror="this.remove()">`;
             }
-            // Default to ESPN logo for articles without a source (most ESPN articles)
-            if (!source) {
-                return `<img src="${sourceLogos['ESPN']}" alt="ESPN" style="max-width:60%;max-height:60%;object-fit:contain;">`;
-            }
-            return fallbackEmoji || '&#128240;';
+            return labelSpan;
         }
 
         // Photo database cache
@@ -2593,7 +2588,7 @@
             'eSports': '#9146FF', 'esports': '#9146FF'
         };
 
-        // Validate that thumbnail background images actually loaded; replace broken ones with team name
+        // Validate that thumbnail background images loaded; if broken, try source logo then category text
         function validateThumbnails() {
             const thumbs = document.querySelectorAll('.story-thumb[data-source]');
             thumbs.forEach(function(thumb) {
@@ -2604,13 +2599,17 @@
                 const img = new Image();
                 img.onload = function() {}; // Image loaded fine
                 img.onerror = function() {
-                    // Image broken — show team name with team color background
+                    // Article image broken — show source logo / category text
+                    const source = thumb.dataset.source || '';
                     const team = thumb.dataset.team || '';
                     const teamColor = teamBgColors[team] || '#333';
-                    const teamLabel = team.toUpperCase() || 'NEWS';
                     thumb.style.backgroundImage = '';
                     thumb.style.background = teamColor;
-                    thumb.innerHTML = `<span style="color:#fff;font-weight:700;font-size:0.7rem;text-align:center;line-height:1.2;padding:4px;text-shadow:0 1px 2px rgba(0,0,0,0.3);">${teamLabel}</span>`;
+                    thumb.style.position = 'relative';
+                    thumb.style.display = 'flex';
+                    thumb.style.alignItems = 'center';
+                    thumb.style.justifyContent = 'center';
+                    thumb.innerHTML = getSourceLogoHtml(source, team);
                 };
                 img.src = urlMatch[1];
             });
@@ -2705,10 +2704,10 @@
             const newsHtml = articles.map(item => {
                 const imageStyle = item.image
                     ? `background-image:url('${item.image}');background-size:cover;background-position:center;background-color:${item.teamColor || 'var(--border-color)'};`
-                    : `background:${item.teamColor || 'var(--border-color)'};`;
+                    : `background:${item.teamColor || 'var(--border-color)'};position:relative;`;
                 const itemId = 'news-' + btoa(item.link || '').slice(0, 12);
                 const needsPhoto = !item.image;
-                const thumbContent = item.image ? '' : `<span style="color:#fff;font-weight:700;font-size:0.7rem;text-align:center;line-height:1.2;padding:4px;text-shadow:0 1px 2px rgba(0,0,0,0.3);">${(item.team || 'NEWS').toUpperCase()}</span>`;
+                const thumbContent = item.image ? '' : getSourceLogoHtml(item.source, item.team);
                 const photoDataAttrs = needsPhoto
                     ? `data-needs-photo="true" data-title="${escapeHtml(item.headline || '')}" data-description="${escapeHtml(item.description || '')}" data-team="${item.team || ''}"`
                     : `data-source="${escapeHtml(item.source || '')}" data-team="${item.team || ''}"`;
@@ -2716,7 +2715,7 @@
                 return `
                     <div class="story-item-wrapper">
                         <a href="${item.link}" target="_blank" class="story-item" style="text-decoration:none;flex:1;">
-                            <div class="story-thumb" style="${imageStyle}" ${photoDataAttrs}>
+                            <div class="story-thumb" style="${imageStyle}display:flex;align-items:center;justify-content:center;" ${photoDataAttrs}>
                                 ${thumbContent}
                             </div>
                             <div class="story-info">
@@ -2787,7 +2786,7 @@
                 const thumbTeamColor = teamBgColors[teamTag] || 'var(--border-color)';
                 const thumbStyle = item.thumbnail
                     ? `background-image:url('${item.thumbnail}');background-color:${thumbTeamColor};`
-                    : `background:${thumbTeamColor};`;
+                    : `background:${thumbTeamColor};position:relative;`;
                 const tagClass = teamTagClass[teamTag] || 'tag-eagles';
                 const youtubeId = getYouTubeVideoId(item.sourceUrl);
                 const isTikTok = isTikTokUrl(item.sourceUrl);
@@ -2800,11 +2799,11 @@
                     videoOverlay = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:28px;height:28px;background:linear-gradient(135deg,#25F4EE,#FE2C55);border-radius:4px;display:flex;align-items:center;justify-content:center;"><div style="width:0;height:0;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px;"></div></div>';
                 }
 
-                // Get thumbnail - use team name as fallback, mark for photo lookup if missing
+                // Get thumbnail - source logo as fallback (tier 2), then category text (tier 3)
                 const needsPhoto = !item.thumbnail;
                 const thumbContent = item.thumbnail
                     ? ''
-                    : `<span style="color:#fff;font-weight:700;font-size:0.7rem;text-align:center;line-height:1.2;padding:4px;text-shadow:0 1px 2px rgba(0,0,0,0.3);">${teamTag.toUpperCase()}</span>`;
+                    : getSourceLogoHtml(item.sourceName, teamTag);
                 const photoDataAttrs = needsPhoto
                     ? `data-needs-photo="true" data-title="${escapeHtml(item.title || '')}" data-description="${escapeHtml(item.description || '')}" data-team="${teamTag}"`
                     : `data-source="${escapeHtml(item.sourceName || '')}" data-team="${teamTag}"`;
@@ -2812,7 +2811,7 @@
                 return `
                     <div class="story-item-wrapper">
                         <a href="${item.sourceUrl}" target="_blank" class="story-item" style="text-decoration:none;flex:1;">
-                            <div class="story-thumb" style="${thumbStyle};position:relative;" ${photoDataAttrs}>
+                            <div class="story-thumb" style="${thumbStyle};position:relative;display:flex;align-items:center;justify-content:center;" ${photoDataAttrs}>
                                 ${thumbContent}
                                 ${videoOverlay}
                             </div>
@@ -3051,14 +3050,14 @@
                     const thumbTeamColor = teamBgColors[teamTag] || 'var(--border-color)';
                     const thumbStyle = item.thumbnail
                         ? `background-image:url('${item.thumbnail}');background-color:${thumbTeamColor};`
-                        : `background:${thumbTeamColor};`;
+                        : `background:${thumbTeamColor};position:relative;`;
                     const tagClass = teamTagClass[teamTag] || 'tag-eagles';
-                    const thumbContent = item.thumbnail ? '' : `<span style="color:#fff;font-weight:700;font-size:0.7rem;text-align:center;line-height:1.2;padding:4px;text-shadow:0 1px 2px rgba(0,0,0,0.3);">${teamTag.toUpperCase()}</span>`;
+                    const thumbContent = item.thumbnail ? '' : getSourceLogoHtml(item.sourceName, teamTag);
 
                     return `
                         <div class="story-item-wrapper">
                             <a href="${item.sourceUrl}" target="_blank" class="story-item" style="text-decoration:none;flex:1;">
-                                <div class="story-thumb" style="${thumbStyle}">
+                                <div class="story-thumb" style="${thumbStyle}display:flex;align-items:center;justify-content:center;">
                                     ${thumbContent}
                                 </div>
                                 <div class="story-info">
@@ -3110,7 +3109,7 @@
                     const itemId = 'news-' + btoa(article.link || '').slice(0, 12);
 
                     const needsPhoto = !article.image;
-                    const thumbContent = article.image ? '' : `<span style="color:#fff;font-weight:700;font-size:0.7rem;text-align:center;line-height:1.2;padding:4px;text-shadow:0 1px 2px rgba(0,0,0,0.3);">${(article.team || 'NEWS').toUpperCase()}</span>`;
+                    const thumbContent = article.image ? '' : getSourceLogoHtml(article.source, article.team);
                     const photoDataAttrs = needsPhoto
                         ? `data-needs-photo="true" data-title="${escapeHtml(article.headline || '')}" data-description="${escapeHtml(article.description || '')}" data-team="${article.team || ''}"`
                         : `data-source="${escapeHtml(article.source || '')}" data-team="${article.team || ''}"`;
@@ -3191,10 +3190,10 @@
                         const thumbTeamColor = teamBgColors[teamTag] || 'var(--border-color)';
                         const thumbStyle = item.thumbnail
                             ? `background-image:url('${item.thumbnail}');background-color:${thumbTeamColor};`
-                            : `background:${thumbTeamColor};`;
+                            : `background:${thumbTeamColor};position:relative;`;
                         const tagClass = teamTagClass[teamTag] || 'tag-eagles';
                         const needsPhoto = !item.thumbnail;
-                        const thumbContent = item.thumbnail ? '' : `<span style="color:#fff;font-weight:700;font-size:0.7rem;text-align:center;line-height:1.2;padding:4px;text-shadow:0 1px 2px rgba(0,0,0,0.3);">${teamTag.toUpperCase()}</span>`;
+                        const thumbContent = item.thumbnail ? '' : getSourceLogoHtml(item.sourceName, teamTag);
                         const photoDataAttrs = needsPhoto
                             ? `data-needs-photo="true" data-title="${escapeHtml(item.title || '')}" data-description="${escapeHtml(item.description || '')}" data-team="${teamTag}"`
                             : `data-source="${escapeHtml(item.sourceName || '')}" data-team="${teamTag}"`;
