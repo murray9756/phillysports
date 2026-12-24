@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhillySports Discord Test</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #004C54;
+        }
+        .discord-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #2f3136;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .discord-header {
+            background: #004C54;
+            padding: 15px 20px;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .embed-wrapper {
+            height: 500px;
+        }
+        widgetbot {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .fallback-info {
+            padding: 20px;
+            text-align: center;
+            color: #888;
+        }
+        .fallback-info a {
+            color: #00AFF4;
+        }
+    </style>
+</head>
+<body>
+    <h1>PhillySports Live Chat</h1>
+
+    <div class="discord-container">
+        <div class="discord-header">Game Day Chat</div>
+        <div class="embed-wrapper">
+            <widgetbot
+                server="1585701689900540066"
+                channel="1585701691179929693"
+                width="100%"
+                height="500"
+            ></widgetbot>
+        </div>
+        <div class="fallback-info">
+            <p>Chat not loading? <a href="https://discord.gg/phillysports" target="_blank">Join us on Discord</a></p>
+        </div>
+    </div>
+
+    <script src="https://cdn.widgetbot.io/embed/crate/v2" async defer></script>
+</body>
+</html>
