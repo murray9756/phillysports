@@ -102,6 +102,7 @@ export class ScCardTile extends ScElement {
             <div class="sc-tile__foot">
             ${showValue && hasValue ? `<p class="sc-tile__price"><span class="visually-hidden">Estimated value </span><sc-value variant="chip" mid="${esc(it.v)}" currency="${esc(it.cur || 'USD')}"></sc-value></p>` : ''}
             ${showValue && !hasValue && this.getAttribute('show-value') === 'all' ? '<p class="sc-tile__price sc-tile__price--none">Not yet valued</p>' : ''}
+            ${it.qty > 1 ? `<span class="sc-tile__qty" title="${it.qty} copies">×${it.qty}</span>` : ''}
             <div class="sc-tile__meta">
               ${it.type && it.type !== 'card' && it.typeIcon ? `<span class="sc-tile__type" title="${esc(it.typeLabel || it.type)}">${it.typeIcon}</span>` : ''}
               <sc-grade-badge size="sm" company="${esc(gr ? gr.c || '' : '')}" grade="${esc(gr && gr.g != null ? gr.g : '')}"></sc-grade-badge>

@@ -1093,6 +1093,18 @@ html.sc-scroll-locked body, html.site-sheet-open body { overflow: hidden; }
 #cards-root .sc-tile__meta sc-grading-status { margin-left: auto; }
 #cards-root .sc-tile__owner { margin: 0; }
 #cards-root .sc-tile__type { font-size: 1rem; line-height: 1; }
+#cards-root .sc-tile__qty {
+  position: absolute;
+  top: var(--cc-space-2);
+  right: var(--cc-space-2);
+  padding: 2px 6px;
+  background: var(--cc-invert);
+  color: var(--cc-invert-ink);
+  font-size: var(--cc-fs-xs);
+  font-weight: var(--cc-fw-bold);
+  border-radius: var(--cc-radius-sm);
+  line-height: 1.2;
+}
 /* ================================================================ touch (phones, tablets) */
 @media (pointer: coarse) {
   #cards-root .sc-facet__toggle { min-height: 44px; }
