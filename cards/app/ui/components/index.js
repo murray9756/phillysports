@@ -20,3 +20,5 @@ export * from './sc-popularity.js';
 export * from './sc-source-list.js';
 export * from './sc-sales-chart.js';
 export * from './sc-grading-panel.js';
+export * from './sc-image-upload.js';
+export * from './sc-add-item.js';

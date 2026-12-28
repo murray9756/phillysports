@@ -66,6 +66,8 @@ export function getIndexValue(item, key) {
     case 'value': return item.v ?? null;
     case 'type': return item.type ?? null;
     case 'added': return item.added ?? null;
+    case 'owner': return item.ownerUsername ?? null;
+    case 'philly': return item.philly ? 'yes' : 'no';
     case 'q': return item.q ?? [item.t, item.st, ...(item.pl || []), item.set, item.team].filter(Boolean).join(' ');
     case 'title': return item.t ?? '';
     case 'popularity': return POP_RANK[item.pop] ?? null;

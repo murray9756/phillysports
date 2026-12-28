@@ -83,6 +83,9 @@ export function facetDefs(index) {
   const seen = new Set();
   const typeNames = Object.keys(types);
   if (typeNames.length > 1) { out.push({ key: 'type', label: 'Type', kind: 'value' }); seen.add('type'); }
+  // Add owner facet if there are multiple owners
+  const owners = new Set((index.items || []).map((it) => it.ownerUsername).filter(Boolean));
+  if (owners.size > 1) { out.push({ key: 'owner', label: 'Owner', kind: 'value' }); seen.add('owner'); }
   const all = typeNames.length ? typeNames.flatMap((t) => types[t].facets || []) : DEFAULT_FACETS;
   for (const f of all) {
     if (!f || seen.has(f.key)) continue;
@@ -106,10 +109,10 @@ export function facetDefs(index) {
  * "sport" (the sport row owns it). Each gets UI hints: collapsed (start folded), narrow (hide zero-count
  * options so e.g. Team only lists teams of the chosen sport).
  */
-const SIDEBAR_ORDER = ['type', 'team', VALUE_KEY, 'player', 'year', 'decade', 'set', COND_KEY, GS_KEY, 'grader', 'grade', POP_KEY, TREND_KEY, 'flags'];
+const SIDEBAR_ORDER = ['type', 'owner', 'team', VALUE_KEY, 'player', 'year', 'decade', 'set', COND_KEY, GS_KEY, 'grader', 'grade', POP_KEY, TREND_KEY, 'flags'];
 const SIDEBAR_COLLAPSED = new Set(['player', 'decade', 'set', 'grader', 'grade', POP_KEY, TREND_KEY]);
-const SIDEBAR_NARROW = new Set(['team', 'player', 'set']);
-const SIDEBAR_LABELS = { [VALUE_KEY]: 'Value', flags: 'Features', [COND_KEY]: 'Graded / Raw', [GS_KEY]: 'Grading' };
+const SIDEBAR_NARROW = new Set(['team', 'player', 'set', 'owner']);
+const SIDEBAR_LABELS = { [VALUE_KEY]: 'Value', flags: 'Features', [COND_KEY]: 'Graded / Raw', [GS_KEY]: 'Grading', owner: 'Owner' };
 export function sidebarFacets(index) {
   const defs = facetDefs(index).filter((f) => f.key !== 'sport' && !f.hidden);
   const rank = (k) => { const i = SIDEBAR_ORDER.indexOf(k); return i < 0 ? SIDEBAR_ORDER.length : i; };
@@ -237,7 +240,10 @@ export function galleryModel(index, q) {
     bounds: r.bounds,
     buckets,
     unvalued,
-    filtered: Boolean(state.q) || Object.keys(state.sel).length > 0 || Object.keys(state.range).length > 0,
+    // Don't count philly filter alone as "filtered" (it's the default view)
+    filtered: Boolean(state.q) ||
+      Object.keys(state.sel).filter(k => k !== 'philly').length > 0 ||
+      Object.keys(state.range).length > 0,
   };
 }
 
@@ -268,7 +274,8 @@ function searchHits(index, items, q) {
 /** Number of active facet filters (search excluded), for the Filters button badge. */
 export function activeFilterCount(state) {
   const s = normalizeState(state);
-  return Object.values(s.sel).reduce((n, v) => n + v.length, 0) + Object.keys(s.range).length;
+  // Exclude philly from count - it's controlled by the prominent toggle
+  return Object.entries(s.sel).reduce((n, [k, v]) => n + (k === 'philly' ? 0 : v.length), 0) + Object.keys(s.range).length;
 }
 
 /** Removable chips for the active filters: [{key, value?, label}]. */
@@ -278,8 +285,10 @@ export function activeChips(state, index) {
   const cur = siteOptions(index).currency;
   const labelOf = (k) => (facets.find((f) => f.key === k) || {}).label || titleCase(k);
   const chips = [];
-  if (s.q) chips.push({ key: 'q', label: `“${s.q}”` });
+  if (s.q) chips.push({ key: 'q', label: `"${s.q}"` });
   for (const [k, vals] of Object.entries(s.sel)) {
+    // Skip philly filter - it's controlled by the prominent toggle, not shown as a chip
+    if (k === 'philly') continue;
     const lf = facetLabels(k, index);
     for (const v of vals) {
       let text = v;
@@ -597,16 +606,18 @@ export function listingHeading(state, index) {
   const sport = single(s, 'sport');
   const team = single(s, 'team');
   const player = single(s, 'player');
+  const isPhillyOnly = (s.sel.philly || []).includes('yes');
   const crumbs = [{ label: 'Collection', href: galleryHref('') }];
   if (sport) crumbs.push({ label: sportName(sport), href: galleryHref(`sport=${encodeURIComponent(sport)}`) });
   if (team) crumbs.push({ label: team, href: galleryHref(`${sport ? `sport=${encodeURIComponent(sport)}&` : ''}team=${encodeURIComponent(team)}`) });
   let title;
-  if (s.q) title = `Results for “${s.q}”`;
-  else if (player && Object.keys(s.sel).length <= 2) title = player;
+  if (s.q) title = `Results for "${s.q}"`;
+  else if (player && Object.keys(s.sel).filter(k => k !== 'philly').length <= 1) title = player;
   else if (team) title = team;
   else if (sport) title = `${sportName(sport)} ${noun}`;
+  else if (isPhillyOnly) title = 'Philly Sports Collection';
   else title = `All ${noun}`;
-  if (s.q) crumbs.push({ label: `“${s.q}”`, href: null });
+  if (s.q) crumbs.push({ label: `"${s.q}"`, href: null });
   crumbs[crumbs.length - 1] = { ...crumbs[crumbs.length - 1], href: null };
   return { title, crumbs };
 }

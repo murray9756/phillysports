@@ -1091,6 +1091,8 @@ html.sc-scroll-locked body, html.site-sheet-open body { overflow: hidden; }
 #cards-root .sc-gpanel__verify a { display: inline-flex; align-items: center; gap: var(--cc-space-1); }
 #cards-root .sc-gpanel__foot { margin: 0; display: flex; align-items: flex-start; gap: var(--cc-space-1); }
 #cards-root .sc-tile__meta sc-grading-status { margin-left: auto; }
+#cards-root .sc-tile__owner { margin: 0; }
+#cards-root .sc-tile__type { font-size: 1rem; line-height: 1; }
 /* ================================================================ touch (phones, tablets) */
 @media (pointer: coarse) {
   #cards-root .sc-facet__toggle { min-height: 44px; }
@@ -1279,6 +1281,233 @@ html.sc-scroll-locked body, html.site-sheet-open body { overflow: hidden; }
 #cards-root .site-item .split > .stack { min-width: 0; }
 #cards-root .site-candidates .panel__title { margin-bottom: var(--cc-space-1); }
 #cards-root .site-candidates p { margin: 0; }
+
+/* ================================================================ image upload */
+#cards-root .sc-image-upload { margin-top: var(--cc-space-6); }
+#cards-root .sc-image-upload__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--cc-space-4);
+  margin-top: var(--cc-space-4);
+}
+@media (max-width: 480px) {
+  #cards-root .sc-image-upload__grid { grid-template-columns: 1fr; }
+}
+#cards-root .sc-image-upload__slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-2);
+}
+#cards-root .sc-image-upload__label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-2);
+  cursor: pointer;
+}
+#cards-root .sc-image-upload__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  aspect-ratio: 5 / 7;
+  border: 2px dashed var(--cc-line);
+  border-radius: var(--cc-radius-lg);
+  background: var(--cc-surface-2);
+  color: var(--cc-text-muted);
+  font-size: var(--cc-fs-sm);
+  transition: border-color .15s, background .15s;
+}
+#cards-root .sc-image-upload__placeholder:hover {
+  border-color: var(--cc-accent);
+  background: var(--cc-accent-soft);
+}
+#cards-root .sc-image-upload__placeholder .icon {
+  width: 24px;
+  height: 24px;
+  opacity: .6;
+}
+#cards-root .sc-image-upload__preview {
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  border-radius: var(--cc-radius-lg);
+  background: var(--cc-surface-2);
+}
+
+/* ================================================================ add item modal */
+#cards-root sc-add-item {
+  display: contents;
+}
+#cards-root .add-item-btn {
+  white-space: nowrap;
+}
+#cards-root .add-item-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / .5);
+  padding: var(--cc-space-4);
+}
+#cards-root .add-item-modal {
+  position: relative;
+  width: min(500px, 100%);
+  max-height: 85vh;
+  overflow: auto;
+  background: var(--cc-surface);
+  border-radius: var(--cc-radius-lg);
+  box-shadow: var(--cc-shadow-3);
+}
+#cards-root .add-item-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--cc-space-4) var(--cc-space-6);
+  border-bottom: 1px solid var(--cc-line);
+}
+#cards-root .add-item-modal__header h2 {
+  margin: 0;
+  font-size: var(--cc-fs-lg);
+  font-weight: var(--cc-fw-bold);
+}
+#cards-root .add-item-modal__body {
+  padding: var(--cc-space-6);
+}
+#cards-root .add-item-types h3 {
+  margin: 0 0 var(--cc-space-4);
+  font-size: var(--cc-fs-md);
+  font-weight: var(--cc-fw-medium);
+  text-align: center;
+}
+#cards-root .type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: var(--cc-space-3);
+}
+#cards-root .type-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cc-space-2);
+  padding: var(--cc-space-4);
+  border: 1px solid var(--cc-line);
+  border-radius: var(--cc-radius-lg);
+  background: var(--cc-surface);
+  cursor: pointer;
+  transition: border-color .15s, background .15s, transform .1s;
+}
+#cards-root .type-btn:hover {
+  border-color: var(--cc-accent);
+  background: var(--cc-accent-soft);
+  transform: translateY(-2px);
+}
+#cards-root .type-icon {
+  font-size: 2rem;
+}
+#cards-root .type-label {
+  font-size: var(--cc-fs-sm);
+  font-weight: var(--cc-fw-medium);
+  text-align: center;
+}
+#cards-root .add-item-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-4);
+}
+#cards-root .form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--cc-space-2);
+}
+#cards-root .type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-1);
+  padding: var(--cc-space-1) var(--cc-space-2);
+  background: var(--cc-surface-2);
+  border-radius: var(--cc-radius-sm);
+  font-size: var(--cc-fs-sm);
+  font-weight: var(--cc-fw-medium);
+}
+#cards-root .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-1);
+}
+#cards-root .form-group label {
+  font-size: var(--cc-fs-sm);
+  font-weight: var(--cc-fw-medium);
+  color: var(--cc-text-muted);
+}
+#cards-root .form-group input,
+#cards-root .form-group select,
+#cards-root .form-group textarea {
+  padding: var(--cc-space-2) var(--cc-space-3);
+  border: 1px solid var(--cc-line);
+  border-radius: var(--cc-radius-md);
+  background: var(--cc-surface);
+  font-size: var(--cc-fs-md);
+  color: var(--cc-text);
+}
+#cards-root .form-group input:focus,
+#cards-root .form-group select:focus,
+#cards-root .form-group textarea:focus {
+  outline: none;
+  border-color: var(--cc-accent);
+}
+#cards-root .form-error {
+  padding: var(--cc-space-2) var(--cc-space-3);
+  background: var(--cc-danger-soft);
+  color: var(--cc-danger);
+  border-radius: var(--cc-radius-md);
+  font-size: var(--cc-fs-sm);
+}
+#cards-root .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--cc-space-3);
+  margin-top: var(--cc-space-4);
+  padding-top: var(--cc-space-4);
+  border-top: 1px solid var(--cc-line);
+}
+body.modal-open {
+  overflow: hidden;
+}
+
+/* ================================================================ philly toggle */
+#cards-root .site-philly-toggle {
+  display: flex;
+  gap: var(--cc-space-2);
+  margin-bottom: var(--cc-space-4);
+  padding: var(--cc-space-3);
+  background: var(--cc-surface-2);
+  border-radius: var(--cc-radius-lg);
+}
+#cards-root .site-philly-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-2);
+  padding: var(--cc-space-2) var(--cc-space-4);
+  border-radius: var(--cc-radius-md);
+  font-weight: var(--cc-fw-medium);
+  transition: background .15s, color .15s, border-color .15s;
+}
+#cards-root .site-philly-btn--active {
+  background: var(--cc-fill);
+  color: var(--cc-fill-ink);
+  border-color: var(--cc-fill);
+}
+#cards-root .site-philly-btn--active:hover {
+  background: var(--cc-fill-hover);
+  border-color: var(--cc-fill-hover);
+}
+#cards-root .site-philly-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
 
 /* ================================================================ where the site's dark-mode rules reach in with !important
    js/header.js recolours article, aside, th, .panel, .section, headings and form fields. Most of that is what we want;

@@ -66,6 +66,36 @@ export function createGallery(app) {
   let rendered = 0;
   let savedScroll = 0;
   let io = null;
+  let currentUser = null;
+
+  async function checkAuth() {
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        currentUser = data.user;
+        if (refs && currentUser) {
+          if (refs.myCollection) {
+            refs.myCollection.hidden = false;
+            updateMyCollectionButton();
+          }
+          if (refs.addItem) {
+            refs.addItem.hidden = false;
+          }
+        }
+      }
+    } catch (e) {
+      // Auth check failed, leave buttons hidden
+    }
+  }
+
+  function updateMyCollectionButton() {
+    if (!refs || !refs.myCollection || !currentUser) return;
+    const isActive = (model?.state?.sel?.owner || []).includes(currentUser.username);
+    refs.myCollection.setAttribute('aria-pressed', String(isActive));
+    refs.myCollection.classList.toggle('btn--primary', isActive);
+    refs.myCollection.classList.toggle('btn--outline', !isActive);
+  }
 
   // ---------------------------------------------------------------- empty collection (the first live state)
   function emptyCollection(root) {
@@ -113,8 +143,18 @@ export function createGallery(app) {
           <div class="filter-drawer__close site-drawer-done"><button type="button" class="btn btn--primary btn--block" data-done></button></div>
         </aside>
         <div class="site-results">
+          <div class="site-philly-toggle" data-phillytoggle>
+            <button type="button" class="btn site-philly-btn site-philly-btn--active" data-phillyonly aria-pressed="true">
+              <span class="site-philly-icon">🦅</span> Philly Sports
+            </button>
+            <button type="button" class="btn btn--outline site-philly-btn" data-phillyall aria-pressed="false">
+              All Items
+            </button>
+          </div>
           <div class="toolbar site-resultsbar">
             <sc-search label="Search the collection" placeholder="Search players, teams, sets…"></sc-search>
+            <sc-add-item data-additem hidden></sc-add-item>
+            <button type="button" class="btn btn--outline site-mycollection" data-mycollection hidden aria-pressed="false">My Cards</button>
             <button type="button" class="btn btn--outline filter-drawer__open" aria-controls="site-filters" aria-expanded="false" data-open>
               ${icon('filter')}Filter <span class="badge-count" data-badge hidden></span>
             </button>
@@ -145,6 +185,11 @@ export function createGallery(app) {
       selValue: el.querySelector('[data-selvalue]'),
       search: el.querySelector('sc-search'),
       sort: el.querySelector('sc-sort'),
+      phillyToggle: el.querySelector('[data-phillytoggle]'),
+      phillyOnly: el.querySelector('[data-phillyonly]'),
+      phillyAll: el.querySelector('[data-phillyall]'),
+      addItem: el.querySelector('[data-additem]'),
+      myCollection: el.querySelector('[data-mycollection]'),
       open: el.querySelector('[data-open]'),
       badge: el.querySelector('[data-badge]'),
       chipsRow: el.querySelector('[data-chipsrow]'),
@@ -207,11 +252,40 @@ export function createGallery(app) {
     refs.scrim.addEventListener('click', () => setDrawer(false));
     refs.drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape' && refs.drawer.classList.contains('is-open')) { e.stopPropagation(); setDrawer(false); } });
     refs.more.addEventListener('click', () => renderMore());
+    // My Collection toggle: filter to current user's cards
+    refs.myCollection.addEventListener('click', () => {
+      if (!currentUser) return;
+      const isActive = (model.state.sel.owner || []).includes(currentUser.username);
+      if (isActive) {
+        // Remove owner filter
+        const sel = { ...model.state.sel };
+        delete sel.owner;
+        push({ ...model.state, sel });
+      } else {
+        // Add owner filter
+        push({ ...model.state, sel: { ...model.state.sel, owner: [currentUser.username] } });
+      }
+    });
+    // Philly Sports toggle: filter to Philly items only (default view)
+    refs.phillyOnly.addEventListener('click', () => {
+      // Go to default view (philly=yes)
+      const sel = { ...model.state.sel };
+      sel.philly = ['yes'];
+      push({ ...model.state, sel });
+    });
+    refs.phillyAll.addEventListener('click', () => {
+      // Show all items - use philly=all to signal "show everything"
+      const sel = { ...model.state.sel };
+      sel.philly = ['all'];
+      push({ ...model.state, sel });
+    });
     // rotating / resizing into the side-panel layout closes the sheet (its close buttons are hidden there)
     if (WIDE) {
       const onWide = () => { if (WIDE.matches) setDrawer(false); };
       if (WIDE.addEventListener) WIDE.addEventListener('change', onWide); else if (WIDE.addListener) WIDE.addListener(onWide);
     }
+    // Check auth and show My Collection button
+    checkAuth();
   }
 
   function scrollToListing() {
@@ -296,6 +370,23 @@ export function createGallery(app) {
     refs.done.textContent = `Show ${plural(model.count)}`;
     refs.nomatch.hidden = model.count > 0;
     app.title(model.filtered ? `${head.title} (${plural(model.count)})` : null);
+    updateMyCollectionButton();
+    updatePhillyToggle();
+  }
+
+  function updatePhillyToggle() {
+    if (!refs || !refs.phillyOnly || !refs.phillyAll) return;
+    // Check if we're showing Philly only or all items
+    // philly=yes means Philly only, no philly param (after normalization) means all
+    const phillyFilter = model?.state?.sel?.philly || [];
+    const isPhillyActive = phillyFilter.includes('yes');
+    const isAllActive = !isPhillyActive; // If not philly, we're showing all
+    refs.phillyOnly.setAttribute('aria-pressed', String(isPhillyActive));
+    refs.phillyOnly.classList.toggle('site-philly-btn--active', isPhillyActive);
+    refs.phillyOnly.classList.toggle('btn--outline', !isPhillyActive);
+    refs.phillyAll.setAttribute('aria-pressed', String(isAllActive));
+    refs.phillyAll.classList.toggle('site-philly-btn--active', isAllActive);
+    refs.phillyAll.classList.toggle('btn--outline', !isAllActive);
   }
 
   function tile(it) {
@@ -352,7 +443,18 @@ export function createGallery(app) {
     if (!el) build();
     const attached = el.parentNode === root;
     if (!attached) root.replaceChildren(el);
-    const qs = loc.search || '';
+    // Default to Philly Sports items only if no philly filter is specified
+    let qs = loc.search || '';
+    const params = new URLSearchParams(qs);
+    if (!params.has('philly')) {
+      // No philly param = default to Philly only
+      params.set('philly', 'yes');
+      qs = params.toString();
+    } else if (params.get('philly') === 'all') {
+      // philly=all means show everything - remove the filter
+      params.delete('philly');
+      qs = params.toString();
+    }
     if (qs !== lastQs || !model) {
       const wasHome = model ? showHome(model) : null;
       lastQs = qs;

@@ -167,7 +167,8 @@ export async function renderItem(app, root, loc, isCurrent) {
     </nav>
     <div class="split split--sticky">
       <div><sc-card-viewer global-keys label="${item.title}"></sc-card-viewer>
-        <p class="text-xs faint site-item__hint"><span class="site-hint-mouse">Press F to flip · click or press Z to zoom${hasHolder ? ' · H switches card / holder' : ''}</span><span class="site-hint-touch">Tap the card to flip · pinch or use Zoom to look closer, drag to pan</span></p></div>
+        <p class="text-xs faint site-item__hint"><span class="site-hint-mouse">Press F to flip · click or press Z to zoom${hasHolder ? ' · H switches card / holder' : ''}</span><span class="site-hint-touch">Tap the card to flip · pinch or use Zoom to look closer, drag to pan</span></p>
+        <sc-image-upload card-id="${id}" owner-id="${item.ownerId || ''}" has-images="${Boolean(im.front) ? 'true' : 'false'}"></sc-image-upload></div>
       <div class="stack">
         <header class="stack stack--sm">
           <h1 id="item-h" class="site-item__title">${item.title}</h1>
@@ -199,6 +200,23 @@ export async function renderItem(app, root, loc, isCurrent) {
   for (const w of root.querySelectorAll('.table-wrap')) scrollEdges(w); // fade the edge of a table that scrolls sideways
   const viewer = root.querySelector('sc-card-viewer');
   viewer.item = item;
+
+  // Handle image upload completion - refresh the viewer
+  const uploader = root.querySelector('sc-image-upload');
+  if (uploader) {
+    uploader.addEventListener('sc-upload-complete', async (e) => {
+      // Clear cache and reload item to get updated image paths
+      try {
+        app.itemCache.delete(id);
+        const updated = await app.loadItem(id);
+        viewer.item = updated;
+        uploader.hasImages = Boolean(updated.images && updated.images.front);
+        toast('Images uploaded successfully', { kind: 'success', timeout: 3000 });
+      } catch (err) {
+        console.error('Failed to refresh after upload:', err);
+      }
+    });
+  }
   const spark = root.querySelector('sc-sparkline');
   if (spark && v) spark.points = v.points;
   if (v) {

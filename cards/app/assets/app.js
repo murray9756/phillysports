@@ -3,7 +3,7 @@
 //   #/c/<id>      item detail (carries the gallery query for prev/next)
 //   #/stats       stats
 //   #/about       about (about.md)
-// Data: data/collection.json and data/items/<id>.json.
+// Data: /api/cards (collection) and /api/cards/<id> (individual cards).
 import '../ui/components/index.js';
 import { createRouter } from '../ui/lib/router.js';
 import { esc, html } from '../ui/lib/dom.js';
@@ -36,7 +36,7 @@ const app = {
   title(part) { document.title = docTitle(SECTION.name, part); },
   async loadItem(id) {
     if (this.itemCache.has(id)) return this.itemCache.get(id);
-    const p = fetchJson(`data/items/${encodeURIComponent(id)}.json`).catch((e) => { this.itemCache.delete(id); throw e; });
+    const p = fetchJson(`/api/cards/${encodeURIComponent(id)}`).catch((e) => { this.itemCache.delete(id); throw e; });
     this.itemCache.set(id, p);
     return p;
   },
@@ -126,7 +126,7 @@ async function route(loc, prev) {
 async function boot() {
   showLoading();
   try {
-    app.index = checkIndex(await fetchJson('data/collection.json'));
+    app.index = checkIndex(await fetchJson('/api/cards'));
   } catch (err) {
     showLoadError(err);
     return;

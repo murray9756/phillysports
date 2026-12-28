@@ -103,10 +103,12 @@ export class ScCardTile extends ScElement {
             ${showValue && hasValue ? `<p class="sc-tile__price"><span class="visually-hidden">Estimated value </span><sc-value variant="chip" mid="${esc(it.v)}" currency="${esc(it.cur || 'USD')}"></sc-value></p>` : ''}
             ${showValue && !hasValue && this.getAttribute('show-value') === 'all' ? '<p class="sc-tile__price sc-tile__price--none">Not yet valued</p>' : ''}
             <div class="sc-tile__meta">
+              ${it.type && it.type !== 'card' && it.typeIcon ? `<span class="sc-tile__type" title="${esc(it.typeLabel || it.type)}">${it.typeIcon}</span>` : ''}
               <sc-grade-badge size="sm" company="${esc(gr ? gr.c || '' : '')}" grade="${esc(gr && gr.g != null ? gr.g : '')}"></sc-grade-badge>
               ${flags.map((f) => `<span class="flag flag--${esc(f)}">${esc(flagLabel(f))}</span>`).join('')}
               ${it.gs === 'should-grade' ? '<sc-grading-status size="sm" subtle status="should-grade"></sc-grading-status>' : ''}
             </div>
+            ${it.ownerUsername ? `<p class="sc-tile__owner text-xs muted truncate">@${esc(it.ownerUsername)}</p>` : ''}
             </div>
           </div>
         </a>
