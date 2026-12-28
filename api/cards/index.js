@@ -23,6 +23,7 @@ const INDEX_PROJECTION = {
     'attributes.team': 1,
     'attributes.grading': 1,
     'attributes.condition': 1,
+    'attributes.quantity': 1,
     'valuation.current': 1,
     images: 1,
     added: 1,
@@ -73,6 +74,7 @@ function cardToIndexItem(card) {
         ownerId: card.ownerId,
         ownerUsername: card.ownerUsername,
         philly: card.isPhillySports || false,
+        qty: a.quantity || 1,
         q: buildSearchText(card)
     };
 }
@@ -141,7 +143,7 @@ export default async function handler(req, res) {
 
         if (req.method === 'GET') {
             // Get collection index
-            const { owner, sport, limit = 1000 } = req.query;
+            const { owner, sport, limit = 5000 } = req.query;
 
             const filter = {};
             if (owner) filter.ownerUsername = owner;
@@ -155,11 +157,61 @@ export default async function handler(req, res) {
 
             const items = cardDocs.map(cardToIndexItem);
 
+            // Compute stats from ALL items in collection (not just the limited result)
+            // Use totalValue if available (for multi-quantity items), otherwise mid
+            const allStats = await cards.aggregate([
+                { $match: filter },
+                {
+                    $group: {
+                        _id: null,
+                        entries: { $sum: 1 },
+                        // Total cards = sum of quantities (default 1)
+                        count: { $sum: { $ifNull: ['$attributes.quantity', 1] } },
+                        valued: {
+                            $sum: { $cond: [{ $gt: ['$valuation.current.mid', 0] }, 1, 0] }
+                        },
+                        // Use totalValue if set, otherwise mid * quantity
+                        total: {
+                            $sum: {
+                                $ifNull: [
+                                    '$valuation.current.totalValue',
+                                    { $multiply: [
+                                        { $ifNull: ['$valuation.current.mid', 0] },
+                                        { $ifNull: ['$attributes.quantity', 1] }
+                                    ]}
+                                ]
+                            }
+                        },
+                        low: {
+                            $sum: {
+                                $multiply: [
+                                    { $ifNull: ['$valuation.current.low', 0] },
+                                    { $ifNull: ['$attributes.quantity', 1] }
+                                ]
+                            }
+                        },
+                        high: {
+                            $sum: {
+                                $multiply: [
+                                    { $ifNull: ['$valuation.current.high', 0] },
+                                    { $ifNull: ['$attributes.quantity', 1] }
+                                ]
+                            }
+                        }
+                    }
+                }
+            ]).toArray();
+
+            const agg = allStats[0] || { entries: 0, count: 0, valued: 0, total: 0, low: 0, high: 0 };
+
             // Build collection stats
             const stats = {
-                count: items.length,
-                valued: items.filter(i => i.v > 0).length,
-                total: items.reduce((sum, i) => sum + (i.v || 0), 0)
+                entries: agg.entries,  // Number of unique cards/entries
+                count: agg.count,      // Total cards including quantities
+                valued: agg.valued,
+                total: agg.total,
+                low: agg.low,
+                high: agg.high
             };
 
             // Build types response from ITEM_TYPES
