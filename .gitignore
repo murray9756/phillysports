@@ -1,3 +1,6 @@
+# Private/confidential files
+private/
+
 # User data
 email_subscribers.txt
 

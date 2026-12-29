@@ -8,6 +8,24 @@ import { authenticate } from '../../../lib/auth.js';
 import { getUserInfo, validateMessageContent } from '../../../lib/community.js';
 import { getPusher } from '../../../lib/pusher.js';
 import { parseMentions, sendMentionNotifications } from '../../../lib/mentions.js';
+import { wasBartenderMentioned } from '../../bartender.js';
+
+// Trigger bartender response (fire and forget)
+async function triggerBartender(roomId, recentMessages) {
+    const baseUrl = process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : 'http://localhost:3000';
+
+    await fetch(`${baseUrl}/api/chat/bartender`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            roomId,
+            trigger: 'mention',
+            recentMessages
+        })
+    });
+}
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -201,6 +219,15 @@ async function handleSendMessage(req, res, roomId) {
             } catch (mentionError) {
                 console.error('Failed to send mention notifications:', mentionError);
             }
+        }
+
+        // Trigger bartender if mentioned
+        if (wasBartenderMentioned(trimmedContent)) {
+            // Fire and forget - don't wait for bartender response
+            triggerBartender(roomId, [{
+                sender: senderInfo.username || 'fan',
+                content: trimmedContent
+            }]).catch(err => console.error('Bartender trigger error:', err));
         }
 
         return res.status(201).json({

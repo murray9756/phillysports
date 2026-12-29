@@ -43,13 +43,12 @@ Your job is to score each piece of content on a scale of 0-100 for publishing on
 ## AUTOMATIC REJECTION (score = 0)
 
 You MUST give a score of 0 and reject these:
-- Gambling, betting, or sportsbook advertisements/promotions
-- DraftKings, FanDuel, BetMGM promotional content
-- "Best odds", "betting lines", "prop bets" promotional articles
 - Clickbait headlines ("You won't believe...", "SHOCKING...")
 - Spam or promotional content
 - Content not about Philadelphia sports
 - Low-effort aggregation with no original content
+
+NOTE: Odds, betting lines, and game predictions are ALLOWED - these are useful for sports fans. Only reject pure gambling site advertisements.
 
 ## Response Format
 
@@ -90,7 +89,7 @@ export async function scoreContent(items) {
 
     try {
         const response = await client.messages.create({
-            model: 'claude-sonnet-4-20250514',
+            model: 'claude-sonnet-5-5',
             max_tokens: 2048,
             messages: [{
                 role: 'user',

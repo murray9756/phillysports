@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside: the Call Booth</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#140F0C} a{color:#F4E9D8;text-decoration:none} a:hover{color:#FFB37A}</style>
+</head>
+<body>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; background: #140F0C; color: #F4E9D8; font-family: Inter, sans-serif; display: flex; flex-direction: column">
+
+<header style="height: 70px; flex-shrink: 0; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #2E221A">
+<div style="display: flex; align-items: center; gap: 16px">
+<!-- Compact logo with Ben Franklin for interior pages -->
+<a href="homepage-desktop.html" style="position: relative; display: block; width: 140px; height: 40px; background: linear-gradient(180deg, #1A2744 0%, #0d1520 100%); border: 2px solid #F4E9D8; overflow: hidden; text-decoration: none;">
+<div style="position: absolute; inset: 2px; border: 1px solid #8B1A28; pointer-events: none; z-index: 10;"></div>
+<img src="/ben.jpeg" alt="" style="position: absolute; top: 50%; left: -3px; transform: translateY(-50%); height: 38px; width: auto; opacity: 0.25; filter: invert(1) brightness(1.2); z-index: 1;">
+<div style="position: absolute; top: 50%; left: 55%; transform: translate(-50%, -50%); display: flex; align-items: baseline; gap: 2px; z-index: 5;">
+<span style="font-family: 'Brush Script MT', cursive; font-size: 14px; color: #F4E9D8; line-height: 1;">Philly</span>
+<span style="font-family: Impact, 'Arial Black', sans-serif; font-size: 14px; color: #8B1A28; line-height: 1; letter-spacing: -0.5px;">SPORTS</span>
+</div>
+</a>
+<div style="font-family: 'Bebas Neue', sans-serif; font-size: 30px; letter-spacing: 1px; color: #FF8A3D">The Call Booth</div>
+<div style="font-size: 13px; color: #C9B8A2">Eagles vs. Cowboys · Halftime</div>
+</div>
+<nav aria-label="Shortcuts" style="display: flex; gap: 8px; font-size: 14px; font-weight: 600">
+<a href="room-bar.html" style="padding: 10px 16px; border-radius: 999px; border: 1px solid #4A3426">Bar</a>
+<a href="#" style="padding: 10px 16px; border-radius: 999px; background: #3A2414; color: #FFB37A">Calls</a>
+<a href="#" style="padding: 10px 16px; border-radius: 999px; border: 1px solid #4A3426">Scores</a>
+<a href="#" style="padding: 10px 16px; border-radius: 999px; border: 1px solid #4A3426">Cards</a>
+</nav>
+<div style="font-size: 14px; font-weight: 700">Kevin from Fishtown</div>
+</header>
+
+<main style="flex: 1; min-height: 0; display: flex; gap: 24px; padding: 28px 32px; box-sizing: border-box">
+
+<aside style="width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #241C17; border-radius: 12px; padding: 16px">
+<div style="font-size: 11px; font-weight: 700; color: #A8957E">YOUR RECORD</div>
+<div style="font-family: 'Bebas Neue', sans-serif; font-size: 44px; line-height: 1.05">71%</div>
+<div style="font-size: 13px; color: #C9B8A2">on Eagles calls this season</div>
+</div>
+<div style="background: #241C17; border-radius: 12px; padding: 16px; font-size: 14px; line-height: 22px">
+<div style="font-size: 11px; font-weight: 700; color: #A8957E">RANK</div>
+<div><b>#212</b> of 8,400 · Diehard</div>
+<div><b>#38</b> in Fishtown</div>
+<div style="color: #FFB37A">Streak: 12 days</div>
+</div>
+<div style="background: #241C17; border-radius: 12px; padding: 16px; font-size: 13px; line-height: 19px; color: #C9B8A2">Right calls earn rank and extra Diehard Dollars. No money, no odds: you win the argument.</div>
+</aside>
+
+<section aria-label="Current call" style="flex: 1; min-width: 0; background: #3A2414; border: 2px solid #FF8A3D; border-radius: 16px; padding: 36px 44px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<div style="font-size: 13px; font-weight: 700; color: #FFB37A">SECOND-HALF CALLS · 1 OF 4</div>
+<div style="display: flex; gap: 6px" aria-label="Progress: call 1 of 4">
+<span style="width: 34px; height: 6px; border-radius: 3px; background: #FF8A3D"></span><span style="width: 34px; height: 6px; border-radius: 3px; background: #6B4529"></span><span style="width: 34px; height: 6px; border-radius: 3px; background: #6B4529"></span><span style="width: 34px; height: 6px; border-radius: 3px; background: #6B4529"></span>
+</div>
+</div>
+<h1 style="margin: 0; font-size: 40px; line-height: 48px; font-weight: 700">Hurts passing yards: more or less than 225?</h1>
+<div style="font-size: 16px; color: #F2D9C4">He's at 148 at halftime. Locks at the start of the 3rd quarter.</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+<button type="button" style="height: 120px; border-radius: 14px; border: none; background: #FF8A3D; color: #140F0C; font-family: 'Bebas Neue', sans-serif; font-size: 48px; letter-spacing: 1px">More</button>
+<button type="button" style="height: 120px; border-radius: 14px; border: 2px solid #FF8A3D; background: transparent; color: #F4E9D8; font-family: 'Bebas Neue', sans-serif; font-size: 48px; letter-spacing: 1px">Less</button>
+</div>
+<div>
+<div style="font-size: 13px; font-weight: 700; color: #F2D9C4; margin-bottom: 8px">THE CROWD SO FAR · 1,204 CALLS</div>
+<div style="display: flex; height: 16px; border-radius: 8px; overflow: hidden"><div style="width: 68%; background: #FF8A3D"></div><div style="width: 32%; background: #5EC8F2"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; margin-top: 6px"><span>68% more</span><span>32% less</span></div>
+</div>
+<div style="margin-top: auto; font-size: 13px; color: #F2D9C4">Playing as a guest? Your calls save on this phone. Sign in with one tap after the game to put them on the board.</div>
+</section>
+
+<aside style="width: 300px; flex-shrink: 0; background: #1A130E; border-radius: 12px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+<div style="font-size: 11px; font-weight: 700; color: #A8957E">TONIGHT'S CARD</div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Eagles lead at halftime</span><b style="color: #8FE3A0">Hit</b></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Saquon scores a TD</span><b style="color: #8FE3A0">Hit</b></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Who scores first: Eagles</span><b style="color: #FF9A9A">Miss</b></div>
+<div style="height: 1px; background: #2E221A"></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Hurts passing: more or less 225</span><b style="color: #FFB37A">Now</b></div>
+<div style="display: flex; justify-content: space-between; gap: 8px; color: #C9B8A2"><span>Final margin: 1–7, 8–14, 15+</span><span>Next</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px; color: #C9B8A2"><span>Sacks: more or less than 3</span><span>Next</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px; color: #C9B8A2"><span>Bold call (optional)</span><span>Next</span></div>
+<div style="margin-top: auto; background: #241C17; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 18px">After the game: your result and a shareable "I went 6-for-7" card for X and group chats.</div>
+</aside>
+</main>
+</div>
+</body>
+</html>
