@@ -358,6 +358,12 @@ export default async function handler(req, res) {
                 const existingInCurated = await curated.findOne({ sourceUrl: item.sourceUrl });
                 if (existingInQueue || existingInCurated) continue;
 
+                // Filter out gambling promo content
+                const gamblingPattern = /promo code|bonus code|deposit bonus|free entry|free packs|bet365|draftkings|fanduel|caesars|pointsbet|mgm|betr|novig|underdog|prophetx|onyx rips/i;
+                if (gamblingPattern.test(item.title || '') || gamblingPattern.test(item.description || '')) {
+                    continue; // Skip gambling promos
+                }
+
                 // If source is set to auto-publish, go directly to curated_content
                 // But only if the content is newer than when the source was added
                 if (source.autoPublish) {

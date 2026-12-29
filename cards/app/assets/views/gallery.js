@@ -274,9 +274,9 @@ export function createGallery(app) {
       push({ ...model.state, sel });
     });
     refs.phillyAll.addEventListener('click', () => {
-      // Show all items - use philly=all to signal "show everything"
+      // Show all items - remove the philly filter
       const sel = { ...model.state.sel };
-      sel.philly = ['all'];
+      delete sel.philly;
       push({ ...model.state, sel });
     });
     // rotating / resizing into the side-panel layout closes the sheet (its close buttons are hidden there)

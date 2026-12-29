@@ -26,6 +26,16 @@ import path from 'path';
 import Anthropic from '@anthropic-ai/sdk';
 import { MongoClient } from 'mongodb';
 import { put } from '@vercel/blob';
+import sharp from 'sharp';
+
+// Image processing settings
+const BACKGROUND_COLOR = { r: 25, g: 25, b: 35, alpha: 1 }; // Dark navy/charcoal - high contrast
+const RENDITION_SIZES = {
+    sm: 800,  // Small: 800px on longest side (thumbnails)
+    md: 2100, // Medium: 2100px on longest side (matches jmiller quality)
+    lg: 3000  // Large: 3000px on longest side (full zoom)
+};
+const WEBP_QUALITY = 95; // High quality to match jmiller's crisp images
 
 // Config
 const SUPPORTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.heic'];
@@ -74,7 +84,7 @@ async function analyzeCardImage(imagePath) {
                       ext === '.webp' ? 'image/webp' : 'image/jpeg';
 
     const response = await anthropic.messages.create({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-haiku-5-5',
         max_tokens: 1024,
         messages: [{
             role: 'user',
@@ -113,13 +123,175 @@ If you can't determine a field, use null. Be as accurate as possible with player
         }]
     });
 
-    // Parse the JSON response
-    const text = response.content[0].text;
+    // Parse the JSON response - handle new model format with thinking blocks
+    const textBlock = response.content.find(c => c.type === 'text');
+    if (!textBlock || !textBlock.text) {
+        throw new Error('No text response from AI');
+    }
+    const text = textBlock.text;
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-        throw new Error('Could not parse AI response as JSON');
+        throw new Error('Could not parse AI response as JSON: ' + text.slice(0, 100));
     }
     return JSON.parse(jsonMatch[0]);
+}
+
+/**
+ * Use Claude Vision to detect card boundaries for cropping
+ */
+async function detectCardBoundaries(imagePath) {
+    const imageData = await fs.readFile(imagePath);
+
+    // Auto-rotate based on EXIF, then get dimensions
+    const rotatedBuffer = await sharp(imageData).rotate().jpeg({ quality: 85 }).toBuffer();
+    const metadata = await sharp(rotatedBuffer).metadata();
+    const { width, height } = metadata;
+
+    const base64 = rotatedBuffer.toString('base64');
+
+    const response = await anthropic.messages.create({
+        model: 'claude-sonnet-5-5',
+        max_tokens: 300,
+        messages: [{
+            role: 'user',
+            content: [
+                {
+                    type: 'image',
+                    source: {
+                        type: 'base64',
+                        media_type: 'image/jpeg',
+                        data: base64
+                    }
+                },
+                {
+                    type: 'text',
+                    text: `Image is ${width}x${height} pixels. Find the card/slab holder edges. Return ONLY JSON, no explanation: {"left":X,"top":Y,"right":X,"bottom":Y}`
+                }
+            ]
+        }]
+    });
+
+    const textBlock = response.content.find(c => c.type === 'text');
+    if (!textBlock || !textBlock.text) {
+        return null;
+    }
+    const jsonMatch = textBlock.text.match(/\{[^}]+\}/);
+    if (!jsonMatch) {
+        return null;
+    }
+    try {
+        const bounds = JSON.parse(jsonMatch[0]);
+        // Validate bounds
+        if (bounds.left >= 0 && bounds.top >= 0 &&
+            bounds.right > bounds.left && bounds.bottom > bounds.top &&
+            bounds.right <= width && bounds.bottom <= height) {
+            return { ...bounds, imageWidth: width, imageHeight: height };
+        }
+    } catch (e) {
+        console.log(`    Warning: Could not parse crop bounds`);
+    }
+    return null;
+}
+
+/**
+ * Process an image: crop to card, add background padding, create renditions
+ */
+async function processCardImage(imagePath, bounds) {
+    let image = sharp(await fs.readFile(imagePath));
+
+    // Auto-rotate based on EXIF orientation
+    image = image.rotate();
+    let buffer = await image.toBuffer();
+    let meta = await sharp(buffer).metadata();
+
+    // Crop to bounds if provided
+    if (bounds && bounds.left !== undefined) {
+        const cropWidth = bounds.right - bounds.left;
+        const cropHeight = bounds.bottom - bounds.top;
+
+        // Validate crop dimensions
+        if (cropWidth > 50 && cropHeight > 50 &&
+            bounds.left >= 0 && bounds.top >= 0 &&
+            bounds.right <= meta.width && bounds.bottom <= meta.height) {
+
+            buffer = await sharp(buffer).extract({
+                left: Math.round(bounds.left),
+                top: Math.round(bounds.top),
+                width: Math.round(cropWidth),
+                height: Math.round(cropHeight)
+            }).toBuffer();
+            meta = await sharp(buffer).metadata();
+        }
+    }
+
+    const { width, height } = meta;
+
+    // Add background padding (8% on each side)
+    const paddingPercent = 0.08;
+    const padX = Math.round(width * paddingPercent);
+    const padY = Math.round(height * paddingPercent);
+
+    image = sharp(buffer).extend({
+        top: padY,
+        bottom: padY,
+        left: padX,
+        right: padX,
+        background: BACKGROUND_COLOR
+    });
+
+    // Create renditions
+    const renditions = {};
+    const finalBuffer = await image.toBuffer();
+    const finalMeta = await sharp(finalBuffer).metadata();
+    const longestSide = Math.max(finalMeta.width, finalMeta.height);
+
+    for (const [size, maxDim] of Object.entries(RENDITION_SIZES)) {
+        if (longestSide <= maxDim) {
+            renditions[size] = await sharp(finalBuffer).webp({ quality: WEBP_QUALITY }).toBuffer();
+        } else {
+            renditions[size] = await sharp(finalBuffer)
+                .resize({ width: maxDim, height: maxDim, fit: 'inside' })
+                .webp({ quality: WEBP_QUALITY })
+                .toBuffer();
+        }
+    }
+
+    // Get final dimensions from md size
+    const mdMeta = await sharp(renditions.md).metadata();
+
+    return {
+        renditions,
+        width: mdMeta.width,
+        height: mdMeta.height
+    };
+}
+
+/**
+ * Upload processed image renditions to Vercel Blob
+ */
+async function uploadRenditions(cardId, side, processedImage) {
+    const urls = {};
+
+    for (const [size, buffer] of Object.entries(processedImage.renditions)) {
+        const filename = `cards/${cardId}/${side}-${size}.webp`;
+        const blob = await put(filename, buffer, {
+            access: 'public',
+            contentType: 'image/webp',
+            addRandomSuffix: false,
+            allowOverwrite: true,
+            token: BLOB_READ_WRITE_TOKEN
+        });
+        urls[size] = blob.url;
+    }
+
+    return {
+        sm: urls.sm,
+        md: urls.md,
+        lg: urls.lg,
+        w: processedImage.width,
+        h: processedImage.height,
+        holder: null
+    };
 }
 
 /**
@@ -219,23 +391,6 @@ async function findMatchingCards(cards, analysis) {
 }
 
 /**
- * Upload image to Vercel Blob
- */
-async function uploadImage(imagePath, cardId, side) {
-    const imageData = await fs.readFile(imagePath);
-    const filename = `cards/${cardId}/${side}.webp`;
-
-    const blob = await put(filename, imageData, {
-        access: 'public',
-        contentType: 'image/webp',
-        addRandomSuffix: false,
-        token: BLOB_READ_WRITE_TOKEN
-    });
-
-    return blob.url;
-}
-
-/**
  * Process a single image
  */
 async function processImage(imagePath, cards, results) {
@@ -278,32 +433,58 @@ async function processImage(imagePath, cards, results) {
             console.log(`  [DRY RUN] Would upload as ${side} image`);
             results.matched.push({ file: filename, card: best.card, side, score: best.score });
         } else {
-            // Upload and update
-            console.log(`  Uploading as ${side}...`);
-            const url = await uploadImage(imagePath, best.card.id, side);
+            // Detect card boundaries for cropping
+            console.log(`  Detecting card edges...`);
+            const bounds = await detectCardBoundaries(imagePath);
+            if (bounds) {
+                console.log(`    Crop: ${bounds.left},${bounds.top} to ${bounds.right},${bounds.bottom}`);
+            } else {
+                console.log(`    No bounds detected, using full image`);
+            }
 
-            // Update card in MongoDB
-            const updateField = side === 'angle1' || side === 'angle2'
-                ? `images.${side}`
-                : `images.${side}.renditions`;
+            // Process image: crop, add background padding, create renditions
+            console.log(`  Processing image...`);
+            const processedImage = await processCardImage(imagePath, bounds);
 
-            const updateValue = side === 'angle1' || side === 'angle2'
-                ? { url }
-                : { sm: url, md: url, lg: url, w: 400, h: 560, holder: null };
+            // Upload renditions
+            console.log(`  Uploading ${side} renditions...`);
+            const renditions = await uploadRenditions(best.card.id, side, processedImage);
+
+            // Build the images object - handle case where images is null
+            const currentImages = best.card.images || {};
+
+            let newImages;
+            if (side === 'angle1' || side === 'angle2') {
+                newImages = {
+                    ...currentImages,
+                    [side]: { url: renditions.md },
+                    displayMode: 'card'
+                };
+            } else {
+                // front or back
+                newImages = {
+                    ...currentImages,
+                    [side]: {
+                        ...(currentImages[side] || {}),
+                        renditions
+                    },
+                    displayMode: 'card'
+                };
+            }
 
             await cards.updateOne(
                 { id: best.card.id },
                 {
                     $set: {
-                        [updateField]: updateValue,
-                        'images.displayMode': 'card',
+                        images: newImages,
                         updatedAt: new Date().toISOString()
                     }
                 }
             );
 
             console.log(`  ✓ Uploaded and linked to ${best.card.id}`);
-            results.uploaded.push({ file: filename, card: best.card, side, url });
+            console.log(`    Renditions: sm=${renditions.w}px, md=${renditions.w}px, lg=${renditions.w}px`);
+            results.uploaded.push({ file: filename, card: best.card, side, renditions });
         }
 
     } catch (err) {

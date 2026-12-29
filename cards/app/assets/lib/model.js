@@ -86,6 +86,9 @@ export function facetDefs(index) {
   // Add owner facet if there are multiple owners
   const owners = new Set((index.items || []).map((it) => it.ownerUsername).filter(Boolean));
   if (owners.size > 1) { out.push({ key: 'owner', label: 'Owner', kind: 'value' }); seen.add('owner'); }
+  // Add philly facet (hidden, used by Philly Sports toggle button in URL state)
+  const hasPhilly = (index.items || []).some((it) => it.philly);
+  if (hasPhilly) { out.push({ key: 'philly', label: 'Philly Sports', kind: 'value', hidden: true }); seen.add('philly'); }
   const all = typeNames.length ? typeNames.flatMap((t) => types[t].facets || []) : DEFAULT_FACETS;
   for (const f of all) {
     if (!f || seen.has(f.key)) continue;
