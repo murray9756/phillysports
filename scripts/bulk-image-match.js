@@ -194,69 +194,38 @@ async function detectCardBoundaries(imagePath) {
 }
 
 /**
- * Process an image: crop to card, add background padding, create renditions
+ * Process an image: rotate and create high-quality renditions
+ * Uses lanczos3 for sharp downscaling and light sharpening to preserve detail
  */
-async function processCardImage(imagePath, bounds) {
-    let image = sharp(await fs.readFile(imagePath));
+async function processCardImage(imagePath) {
+    // Read and auto-rotate based on EXIF
+    const buffer = await sharp(await fs.readFile(imagePath))
+        .rotate()
+        .toBuffer();
 
-    // Auto-rotate based on EXIF orientation
-    image = image.rotate();
-    let buffer = await image.toBuffer();
-    let meta = await sharp(buffer).metadata();
+    const meta = await sharp(buffer).metadata();
+    const longestSide = Math.max(meta.width, meta.height);
 
-    // Crop to bounds if provided
-    if (bounds && bounds.left !== undefined) {
-        const cropWidth = bounds.right - bounds.left;
-        const cropHeight = bounds.bottom - bounds.top;
-
-        // Validate crop dimensions
-        if (cropWidth > 50 && cropHeight > 50 &&
-            bounds.left >= 0 && bounds.top >= 0 &&
-            bounds.right <= meta.width && bounds.bottom <= meta.height) {
-
-            buffer = await sharp(buffer).extract({
-                left: Math.round(bounds.left),
-                top: Math.round(bounds.top),
-                width: Math.round(cropWidth),
-                height: Math.round(cropHeight)
-            }).toBuffer();
-            meta = await sharp(buffer).metadata();
-        }
-    }
-
-    const { width, height } = meta;
-
-    // Add background padding (8% on each side)
-    const paddingPercent = 0.08;
-    const padX = Math.round(width * paddingPercent);
-    const padY = Math.round(height * paddingPercent);
-
-    image = sharp(buffer).extend({
-        top: padY,
-        bottom: padY,
-        left: padX,
-        right: padX,
-        background: BACKGROUND_COLOR
-    });
-
-    // Create renditions
+    // Create renditions at different sizes
     const renditions = {};
-    const finalBuffer = await image.toBuffer();
-    const finalMeta = await sharp(finalBuffer).metadata();
-    const longestSide = Math.max(finalMeta.width, finalMeta.height);
-
     for (const [size, maxDim] of Object.entries(RENDITION_SIZES)) {
         if (longestSide <= maxDim) {
-            renditions[size] = await sharp(finalBuffer).webp({ quality: WEBP_QUALITY }).toBuffer();
+            // Image smaller than target - just convert to webp with light sharpening
+            renditions[size] = await sharp(buffer)
+                .sharpen({ sigma: 0.5 })
+                .webp({ quality: WEBP_QUALITY })
+                .toBuffer();
         } else {
-            renditions[size] = await sharp(finalBuffer)
-                .resize({ width: maxDim, height: maxDim, fit: 'inside' })
+            // Resize down with lanczos3 (sharpest) + light sharpen to restore detail
+            renditions[size] = await sharp(buffer)
+                .resize({ width: maxDim, height: maxDim, fit: 'inside', kernel: 'lanczos3' })
+                .sharpen({ sigma: 0.5 })
                 .webp({ quality: WEBP_QUALITY })
                 .toBuffer();
         }
     }
 
-    // Get final dimensions from md size
+    // Get dimensions from md size for display
     const mdMeta = await sharp(renditions.md).metadata();
 
     return {
@@ -433,18 +402,9 @@ async function processImage(imagePath, cards, results) {
             console.log(`  [DRY RUN] Would upload as ${side} image`);
             results.matched.push({ file: filename, card: best.card, side, score: best.score });
         } else {
-            // Detect card boundaries for cropping
-            console.log(`  Detecting card edges...`);
-            const bounds = await detectCardBoundaries(imagePath);
-            if (bounds) {
-                console.log(`    Crop: ${bounds.left},${bounds.top} to ${bounds.right},${bounds.bottom}`);
-            } else {
-                console.log(`    No bounds detected, using full image`);
-            }
-
-            // Process image: crop, add background padding, create renditions
+            // Process image: rotate and create high-quality renditions (no AI cropping)
             console.log(`  Processing image...`);
-            const processedImage = await processCardImage(imagePath, bounds);
+            const processedImage = await processCardImage(imagePath, null);
 
             // Upload renditions
             console.log(`  Uploading ${side} renditions...`);
