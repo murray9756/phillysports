@@ -228,7 +228,8 @@
 
         const teamEmojis = { eagles: '🦅', phillies: '⚾', sixers: '🏀', flyers: '🏒' };
         const params = new URLSearchParams(window.location.search);
-        const roomId = params.get('id');
+        let roomId = params.get('id');
+        const teamParam = params.get('team');
 
         let currentUser = null;
         let room = null;
@@ -258,6 +259,20 @@
         }
 
         async function loadRoom() {
+            // If team parameter provided, find the team room first
+            if (!roomId && teamParam) {
+                try {
+                    const roomsRes = await fetch('/api/chat/rooms', { credentials: 'include' });
+                    const roomsData = await roomsRes.json();
+                    const teamRoom = roomsData.teamRooms?.find(r => r.team === teamParam);
+                    if (teamRoom) {
+                        roomId = teamRoom.id;
+                    }
+                } catch (e) {
+                    console.error('Failed to find team room:', e);
+                }
+            }
+
             if (!roomId) {
                 document.getElementById('chatHeader').innerHTML = '<h1>Room not found</h1>';
                 return;
