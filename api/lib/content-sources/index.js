@@ -1,11 +1,13 @@
 /**
  * Content Sources - Unified Interface
  * Fetches content from all configured sources in parallel
+ * All content goes through AI scoring before publishing
  */
 
 import { fetchReddit } from './reddit.js';
 import { fetchYouTube } from './youtube.js';
 import { fetchGoogleNews } from './google-news.js';
+import { fetchLocalBlogs } from './local-blogs.js';
 
 /**
  * Fetch content from all sources in parallel
@@ -15,10 +17,11 @@ export async function fetchAllSources() {
     const startTime = Date.now();
 
     // Fetch from all sources in parallel
-    const [reddit, youtube, googleNews] = await Promise.allSettled([
+    const [reddit, youtube, googleNews, localBlogs] = await Promise.allSettled([
         fetchReddit(),
         fetchYouTube(),
-        fetchGoogleNews()
+        fetchGoogleNews(),
+        fetchLocalBlogs()
     ]);
 
     // Combine results, handling any failed fetchers
@@ -42,6 +45,12 @@ export async function fetchAllSources() {
         console.error('[Sources] Google News fetch failed:', googleNews.reason);
     }
 
+    if (localBlogs.status === 'fulfilled') {
+        items.push(...localBlogs.value);
+    } else {
+        console.error('[Sources] Local Blogs fetch failed:', localBlogs.reason);
+    }
+
     const elapsed = Date.now() - startTime;
     console.log(`[Sources] Fetched ${items.length} total items in ${elapsed}ms`);
 
@@ -53,7 +62,7 @@ export async function fetchAllSources() {
  */
 export function getSourceStats() {
     return {
-        sources: ['reddit', 'youtube', 'google-news'],
+        sources: ['reddit', 'youtube', 'google-news', 'local-blogs'],
         reddit: {
             subreddits: ['eagles', 'phillies', 'sixers', 'flyers', 'PhillyUnion', 'Temple_Owls', 'villanova', 'esports'],
             requiresAuth: false,
@@ -70,8 +79,17 @@ export function getSourceStats() {
             teams: ['Eagles', 'Phillies', 'Sixers', 'Flyers', 'Union', 'Temple', 'Villanova', 'Fusion', 'eSports'],
             requiresAuth: false,
             reliability: 'high'
+        },
+        localBlogs: {
+            blogs: [
+                'Crossing Broad', 'PhillyVoice Sports', 'NBC Sports Philadelphia',
+                'Bleeding Green Nation', 'The Good Phight', 'Liberty Ballers',
+                'Broad Street Hockey', 'Brotherly Game', 'VU Hoops'
+            ],
+            requiresAuth: false,
+            reliability: 'high'
         }
     };
 }
 
-export { fetchReddit, fetchYouTube, fetchGoogleNews };
+export { fetchReddit, fetchYouTube, fetchGoogleNews, fetchLocalBlogs };

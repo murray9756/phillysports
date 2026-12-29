@@ -37,6 +37,7 @@ Your job is to score each piece of content on a scale of 0-100 for publishing on
 
 **Trust (0-25 points):**
 - Reputable source (ESPN, NBC Sports, local papers, official team accounts)
+- Local Philly sports blogs are HIGHLY trusted: Crossing Broad, Bleeding Green Nation, The Good Phight, Liberty Ballers, Broad Street Hockey, PhillyVoice, Brotherly Game
 - No spam, promotional content, or low-quality aggregation
 
 ## AUTOMATIC REJECTION (score = 0)
