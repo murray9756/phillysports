@@ -122,23 +122,43 @@ export function renderNotFound(app, root, q = '') {
 export async function renderItem(app, root, loc, isCurrent) {
   const id = loc.params.id;
   const q = loc.search || '';
-  const entry = (app.index.items || []).find((e) => e.id === id);
-  if (!entry) { renderNotFound(app, root, q); return; }
+  let entry = (app.index.items || []).find((e) => e.id === id);
 
-  app.title(entry.t);
+  // Show loading skeleton while we try to load the item
+  app.title(entry ? entry.t : 'Loading...');
   if (!root.querySelector('.site-item')) {
     root.innerHTML = '<section class="container section site-item" aria-busy="true"><div class="split"><div class="skeleton site-skel-card"></div><div class="stack"><div class="skeleton site-skel-line"></div><div class="skeleton site-skel-block"></div></div></div></section>';
   }
+
   let item;
   try {
     item = await app.loadItem(id);
   } catch (err) {
     if (!isCurrent()) return;
+    // Card doesn't exist in API - show not found
+    if (err.status === 404) {
+      renderNotFound(app, root, q);
+      return;
+    }
     root.innerHTML = String(html`<section class="container section"><sc-empty icon="error" heading="This card could not be loaded" message="${err.message}">
       <a class="btn btn--primary" href="${galleryHref(q)}">Back to the gallery</a></sc-empty></section>`);
     return;
   }
   if (!isCurrent()) return;
+
+  // If card wasn't in cached index, create an entry from the full item data
+  if (!entry) {
+    entry = {
+      id: item.id,
+      t: item.title,
+      st: item.subtitle || '',
+      type: item.type,
+      sport: item.attributes?.sport,
+      year: item.attributes?.year,
+      ownerUsername: item.ownerUsername
+    };
+  }
+  app.title(entry.t);
 
   const nb = itemNeighbours(app.index, id, q);
   const navQ = nb.inFilter ? q : '';
