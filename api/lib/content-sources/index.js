@@ -55,17 +55,21 @@ export function getSourceStats() {
     return {
         sources: ['reddit', 'youtube', 'google-news'],
         reddit: {
-            subreddits: ['eagles', 'phillies', 'sixers', 'flyers', 'PhillyUnion', 'Temple_Owls', 'villanova'],
-            requiresAuth: false
+            subreddits: ['eagles', 'phillies', 'sixers', 'flyers', 'PhillyUnion', 'Temple_Owls', 'villanova', 'esports'],
+            requiresAuth: false,
+            reliability: 'low', // Reddit has restricted API access significantly
+            note: 'May return 0 items due to rate limiting'
         },
         youtube: {
-            searches: ['Eagles', 'Phillies', 'Sixers', 'Flyers'],
+            searches: ['Eagles', 'Phillies', 'Sixers', 'Flyers', 'eSports'],
             requiresAuth: true,
-            envVar: 'YOUTUBE_API_KEY'
+            envVar: 'YOUTUBE_API_KEY',
+            reliability: 'high'
         },
         googleNews: {
-            teams: ['Eagles', 'Phillies', 'Sixers', 'Flyers', 'Union'],
-            requiresAuth: false
+            teams: ['Eagles', 'Phillies', 'Sixers', 'Flyers', 'Union', 'Temple', 'Villanova', 'Fusion', 'eSports'],
+            requiresAuth: false,
+            reliability: 'high'
         }
     };
 }
