@@ -1,0 +1,73 @@
+/**
+ * Content Sources - Unified Interface
+ * Fetches content from all configured sources in parallel
+ */
+
+import { fetchReddit } from './reddit.js';
+import { fetchYouTube } from './youtube.js';
+import { fetchGoogleNews } from './google-news.js';
+
+/**
+ * Fetch content from all sources in parallel
+ * @returns {Promise<Array>} Combined array of normalized content items
+ */
+export async function fetchAllSources() {
+    const startTime = Date.now();
+
+    // Fetch from all sources in parallel
+    const [reddit, youtube, googleNews] = await Promise.allSettled([
+        fetchReddit(),
+        fetchYouTube(),
+        fetchGoogleNews()
+    ]);
+
+    // Combine results, handling any failed fetchers
+    const items = [];
+
+    if (reddit.status === 'fulfilled') {
+        items.push(...reddit.value);
+    } else {
+        console.error('[Sources] Reddit fetch failed:', reddit.reason);
+    }
+
+    if (youtube.status === 'fulfilled') {
+        items.push(...youtube.value);
+    } else {
+        console.error('[Sources] YouTube fetch failed:', youtube.reason);
+    }
+
+    if (googleNews.status === 'fulfilled') {
+        items.push(...googleNews.value);
+    } else {
+        console.error('[Sources] Google News fetch failed:', googleNews.reason);
+    }
+
+    const elapsed = Date.now() - startTime;
+    console.log(`[Sources] Fetched ${items.length} total items in ${elapsed}ms`);
+
+    return items;
+}
+
+/**
+ * Get statistics about configured sources
+ */
+export function getSourceStats() {
+    return {
+        sources: ['reddit', 'youtube', 'google-news'],
+        reddit: {
+            subreddits: ['eagles', 'phillies', 'sixers', 'flyers', 'PhillyUnion', 'Temple_Owls', 'villanova'],
+            requiresAuth: false
+        },
+        youtube: {
+            searches: ['Eagles', 'Phillies', 'Sixers', 'Flyers'],
+            requiresAuth: true,
+            envVar: 'YOUTUBE_API_KEY'
+        },
+        googleNews: {
+            teams: ['Eagles', 'Phillies', 'Sixers', 'Flyers', 'Union'],
+            requiresAuth: false
+        }
+    };
+}
+
+export { fetchReddit, fetchYouTube, fetchGoogleNews };
