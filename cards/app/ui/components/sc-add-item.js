@@ -12,7 +12,8 @@
  *   - Navigates to the new item page
  */
 
-import { ScElement, html, esc } from '../lib/dom.js';
+import { ScElement, define } from './base.js';
+import { html, esc } from '../lib/dom.js';
 
 const BASIC_SPORTS = [
     { value: 'baseball', label: 'Baseball' },
