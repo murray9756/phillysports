@@ -843,7 +843,7 @@
         .user-panel-name {
             font-size: 1rem;
             font-weight: 700;
-            color: #1A2744;
+            color: #1A2744 !important;
             text-decoration: none;
             line-height: 1.2;
             white-space: nowrap;
