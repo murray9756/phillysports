@@ -17,7 +17,7 @@ const PHILLY_TEAM_IDS = {
     NFL: '21',  // Eagles
     NBA: '20',  // 76ers
     MLB: '22',  // Phillies
-    NHL: '4'    // Flyers
+    NHL: '15'   // Flyers
 };
 
 export default async function handler(req, res) {
