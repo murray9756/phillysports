@@ -116,7 +116,7 @@ export default async function handler(req, res) {
         const anthropic = new Anthropic();
         const response = await anthropic.messages.create({
             model: 'claude-sonnet-5-6',
-            max_tokens: 150,
+            max_tokens: 300,
             system: SYSTEM_PROMPT,
             messages: [{
                 role: 'user',
@@ -124,8 +124,9 @@ export default async function handler(req, res) {
             }]
         });
 
-        // Check if we got a valid response
-        const aiText = response?.content?.[0]?.text;
+        // Find the text block in response (may have thinking blocks first)
+        const textBlock = response?.content?.find(block => block.type === 'text');
+        const aiText = textBlock?.text;
         if (!aiText) {
             console.error('Empty AI response:', JSON.stringify(response));
         }
