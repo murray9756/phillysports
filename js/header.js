@@ -835,6 +835,8 @@
             display: flex;
             flex-direction: column;
             gap: 0.1rem;
+            flex: 1;
+            min-width: 0;
         }
 
         .user-panel-name {
