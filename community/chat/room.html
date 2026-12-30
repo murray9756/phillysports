@@ -154,7 +154,7 @@
         .dropdown-menu a[href*="/sixers"]:hover { color: var(--sixers-blue); }
         .dropdown-menu a[href*="/flyers"]:hover { color: var(--flyers-orange); }
 
-        .chat-container { flex: 1; display: flex; flex-direction: column; max-width: 900px; width: 100%; margin: 0 auto; padding: 1rem; overflow: hidden; }
+        .chat-container { flex: 1; display: flex; flex-direction: column; max-width: 900px; width: 100%; margin: 0 auto; padding: 1rem; min-height: 0; }
 
         .chat-header { background: var(--card-bg); border-radius: 8px 8px 0 0; border: 1px solid var(--border-color); border-bottom: none; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; }
         .chat-header h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
@@ -164,7 +164,7 @@
         .connection-status.connected { background: #dcfce7; color: #166534; }
         .connection-status.disconnected { background: #fef2f2; color: #dc2626; }
 
-        .chat-messages { flex: 1; background: var(--card-bg); border: 1px solid var(--border-color); border-top: none; border-bottom: none; padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
+        .chat-messages { flex: 1; min-height: 200px; background: var(--card-bg); border: 1px solid var(--border-color); border-top: none; border-bottom: none; padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; }
 
         .message { display: flex; gap: 0.75rem; max-width: 85%; }
         .message.own { flex-direction: row-reverse; align-self: flex-end; }
@@ -183,7 +183,7 @@
 
         .system-message { text-align: center; font-size: 0.85rem; color: var(--text-muted); padding: 0.5rem; }
 
-        .chat-input-area { background: var(--card-bg); border-radius: 0 0 8px 8px; border: 1px solid var(--border-color); padding: 1rem; }
+        .chat-input-area { flex-shrink: 0; background: var(--card-bg); border-radius: 0 0 8px 8px; border: 1px solid var(--border-color); padding: 1rem; }
         .chat-input-wrapper { display: flex; gap: 0.75rem; }
         .chat-input { flex: 1; padding: 0.75rem 1rem; border: 1px solid var(--border-color); border-radius: 20px; font-family: inherit; font-size: 0.95rem; }
         .chat-input:focus { outline: none; border-color: var(--sixers-blue); }
