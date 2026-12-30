@@ -124,7 +124,7 @@ export default async function handler(req, res) {
             }]
         });
 
-        const bartenderMessage = response.content[0].text.trim();
+        const bartenderMessage = (response?.content?.[0]?.text || 'Hey folks, what are we watching tonight?').trim();
 
         // Save message to database
         const chatMessages = await getCollection('chat_messages');
