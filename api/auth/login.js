@@ -20,7 +20,21 @@ export default async function handler(req, res) {
         // Rate limit: 10 attempts per 15 minutes
         const allowed = await rateLimit(req, res, 'auth');
         if (!allowed) return;
-        const { email, password } = req.body;
+
+        // Parse body - handle both parsed object and raw string
+        let body;
+        try {
+            body = req.body;
+        } catch (bodyError) {
+            // If body getter fails, try reading raw body
+            console.error('Body getter failed:', bodyError.message);
+            body = {};
+        }
+
+        if (typeof body === 'string') {
+            body = JSON.parse(body);
+        }
+        const { email, password } = body || {};
 
         const validation = validateLogin({ email, password });
         if (!validation.isValid) {
