@@ -89,7 +89,7 @@ export async function scoreContent(items) {
 
     try {
         const response = await client.messages.create({
-            model: 'claude-sonnet-4-5-20251101',
+            model: 'claude-3-5-sonnet-latest',
             max_tokens: 2048,
             messages: [{
                 role: 'user',
