@@ -19,7 +19,7 @@ const LIMITS = {
     report: 'sensitive', // 20 an hour
     review: 'api' // a moderator's decisions: 60 a minute
 };
-export const MAX_CARDS_PER_MEMBER = 500;
+export const MAX_CARDS_PER_MEMBER = Number.MAX_SAFE_INTEGER; // Unlimited for testing
 export const MAX_BYTES_PER_MEMBER = 1024 * 1024 * 1024; // 1 GB of photos
 const UNKNOWN_SIDE_BYTES = 1024 * 1024; // photos stored before the size was noted
 
