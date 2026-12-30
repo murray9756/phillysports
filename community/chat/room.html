@@ -251,7 +251,7 @@
         function showChatInput() {
             document.getElementById('chatInputArea').innerHTML = `
                 <div class="chat-input-wrapper">
-                    <input type="text" class="chat-input" id="messageInput" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
+                    <input type="text" class="chat-input" id="messageInput" placeholder="Type a message... (use @bartender to chat with the AI)" onkeypress="handleKeyPress(event)">
                     <button class="send-btn" onclick="sendMessage()">Send</button>
                 </div>
                 <div class="typing-indicator" id="typingIndicator" style="display: none;"></div>
