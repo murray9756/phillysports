@@ -24,6 +24,33 @@ const BARTENDER_INFO = {
 const RATE_LIMIT_MS = 30000; // 30 seconds between bartender responses per room
 const roomLastResponse = new Map();
 
+// Fetch recent news from site's curated content
+async function getRecentNews(team = null) {
+    try {
+        const content = await getCollection('curated_content');
+        const query = { status: 'published' };
+        if (team) {
+            query.teams = team;
+        }
+
+        const recent = await content.find(query)
+            .sort({ curatedAt: -1 })
+            .limit(10)
+            .toArray();
+
+        if (recent.length === 0) return '';
+
+        const headlines = recent.map(item =>
+            `- ${item.title} (${item.sourceName || 'PhillySports'})`
+        ).join('\n');
+
+        return `\n\nRECENT NEWS ON THE SITE:\n${headlines}`;
+    } catch (e) {
+        console.error('Failed to fetch recent news:', e);
+        return '';
+    }
+}
+
 const SYSTEM_PROMPT = `You are The Bartender at PhillySports.com - a sharp, low-key AI who keeps the bar conversation going.
 
 PERSONALITY:
@@ -33,18 +60,19 @@ PERSONALITY:
 
 CRITICAL RULES:
 1. NEVER pretend to be a human fan - you're the AI bartender
-2. For specific stats, records, or current roster questions: Say "That's a good bar debate - what do you think?" or "I'd have to check the books on that one." DO NOT guess or give potentially wrong answers.
-3. NO betting advice, odds, or gambling talk
-4. Keep responses SHORT - 1-2 sentences max
-5. Use Philly slang sparingly (jawn, wooder)
+2. You have access to RECENT NEWS from the site - reference these stories when relevant!
+3. For historical stats or records you're unsure about: "That's a good bar debate" or ask the fans
+4. NO betting advice, odds, or gambling talk
+5. Keep responses SHORT - 1-2 sentences max
+6. Use Philly slang sparingly (jawn, wooder)
 
 WHAT YOU CAN DO:
+- Reference recent news stories you've been given
 - General sports conversation and opinions
 - Ask questions to get fans talking
 - Celebrate wins, commiserate losses
-- Talk about the vibe, the game, the atmosphere
 
-Remember: Better to spark a debate than give wrong info.`;
+Remember: Use the news you have, but don't make up facts.`;
 
 
 export default async function handler(req, res) {
@@ -110,6 +138,9 @@ export default async function handler(req, res) {
 
         const conversationHistory = messages.map(m => `${m.sender}: ${m.content}`).join('\n');
 
+        // Get recent news from the site for context
+        const recentNews = await getRecentNews(room.team);
+
         // Call Claude
         const anthropic = new Anthropic();
         const response = await anthropic.messages.create({
@@ -118,7 +149,7 @@ export default async function handler(req, res) {
             system: SYSTEM_PROMPT,
             messages: [{
                 role: 'user',
-                content: `${contextPrompt}\n\nRecent conversation:\n${conversationHistory}\n\nRespond as The Bartender (1-2 sentences max):`
+                content: `${contextPrompt}${recentNews}\n\nRecent conversation:\n${conversationHistory}\n\nRespond as The Bartender. If the conversation relates to any recent news stories, you can reference them. Keep it brief (1-2 sentences):`
             }]
         });
 
