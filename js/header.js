@@ -836,7 +836,8 @@
             flex-direction: column;
             gap: 0.1rem;
             flex: 1;
-            min-width: 0;
+            min-width: 80px;
+            overflow: hidden;
         }
 
         .user-panel-name {
@@ -845,6 +846,10 @@
             color: #1A2744;
             text-decoration: none;
             line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: block;
         }
 
         .user-panel-name:hover {

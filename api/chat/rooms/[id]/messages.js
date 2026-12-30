@@ -12,19 +12,27 @@ import { wasBartenderMentioned } from '../../bartender.js';
 
 // Trigger bartender response (fire and forget)
 async function triggerBartender(roomId, recentMessages) {
+    // Use production URL directly for reliability
     const baseUrl = process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
+        ? 'https://www.phillysports.com'
         : 'http://localhost:3000';
 
-    await fetch(`${baseUrl}/api/chat/bartender`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            roomId,
-            trigger: 'mention',
-            recentMessages
-        })
-    });
+    try {
+        const response = await fetch(`${baseUrl}/api/chat/bartender`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                roomId,
+                trigger: 'mention',
+                recentMessages
+            })
+        });
+        if (!response.ok) {
+            console.error('Bartender API error:', response.status, await response.text());
+        }
+    } catch (err) {
+        console.error('Bartender fetch failed:', err.message);
+    }
 }
 
 export default async function handler(req, res) {
@@ -102,15 +110,32 @@ async function handleGetMessages(req, res, roomId) {
             senderInfoMap[senderId] = await getUserInfo(senderId);
         }
 
-        const formattedMessages = messages.map(msg => ({
-            id: msg._id.toString(),
-            senderId: msg.senderId.toString(),
-            sender: senderInfoMap[msg.senderId.toString()],
-            content: msg.content,
-            type: msg.type || 'text',
-            isOwn: auth && msg.senderId.toString() === auth.userId,
-            createdAt: msg.createdAt
-        }));
+        const formattedMessages = messages.map(msg => {
+            const senderId = msg.senderId?.toString() || msg.senderId;
+            let sender = senderInfoMap[senderId];
+
+            // Handle bartender AI sender
+            if (senderId === 'bartender-ai' || msg.isAI) {
+                sender = {
+                    username: 'bartender',
+                    displayName: 'The Bartender',
+                    isAI: true
+                };
+            }
+
+            return {
+                id: msg._id.toString(),
+                senderId: senderId,
+                sender: sender,
+                senderUsername: msg.senderUsername,
+                content: msg.content,
+                type: msg.type || 'text',
+                isAI: msg.isAI || false,
+                aiLabel: msg.aiLabel || '',
+                isOwn: auth && senderId === auth.userId,
+                createdAt: msg.createdAt
+            };
+        });
 
         return res.status(200).json({ messages: formattedMessages });
 

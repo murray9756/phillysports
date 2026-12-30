@@ -65,15 +65,32 @@ export default async function handler(req, res) {
         }
 
         // Format messages
-        const formattedMessages = messages.map(msg => ({
-            id: msg._id.toString(),
-            senderId: msg.senderId.toString(),
-            sender: senderInfoMap[msg.senderId.toString()],
-            content: msg.content,
-            type: msg.type || 'text',
-            isOwn: auth && msg.senderId.toString() === auth.userId,
-            createdAt: msg.createdAt
-        }));
+        const formattedMessages = messages.map(msg => {
+            const senderId = msg.senderId?.toString() || msg.senderId;
+            let sender = senderInfoMap[senderId];
+
+            // Handle bartender AI sender
+            if (senderId === 'bartender-ai' || msg.isAI) {
+                sender = {
+                    username: 'bartender',
+                    displayName: 'The Bartender',
+                    isAI: true
+                };
+            }
+
+            return {
+                id: msg._id.toString(),
+                senderId: senderId,
+                sender: sender,
+                senderUsername: msg.senderUsername,
+                content: msg.content,
+                type: msg.type || 'text',
+                isAI: msg.isAI || false,
+                aiLabel: msg.aiLabel || '',
+                isOwn: auth && senderId === auth.userId,
+                createdAt: msg.createdAt
+            };
+        });
 
         // Format room
         const formattedRoom = {
