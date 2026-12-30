@@ -12,13 +12,21 @@ A value is not an appraisal or an offer. Prices move, so values can change. Cond
 
 Some cards have no value yet.
 
-## Showcase for now
+Members cannot set the estimate. The asking price of a listed card is the owner's own figure.
 
-The Founding collection is a showcase. Its cards are here to look at and are not listed for sale at this time. Listings for trade and sale are planned.
+## Buying, selling and trading
+
+Members can mark their own cards as for sale or for trade and name an asking price. All other cards are only here to look at. To reach an owner, open the card and choose "Message the owner". You need to be signed in.
+
+## Review and reports
+
+A moderator looks at new cards, and at changed details and photos, before everybody can see them. Until then only the owner sees what is new or changed. A new price or status shows at once.
+
+If something is wrong with a card, open it and choose "Report this card". Only moderators see who sent a report.
 
 ## Payments and delivery
 
-This Trading Cards section shows cards for their owners. The section does not sell cards, take payment, hold money or ship anything. If trade and sale listings are added, buyers and owners will agree payment and delivery between themselves and be responsible for them.
+This Trading Cards section shows cards for their owners. The section does not sell cards, take payment, hold money or ship anything. The two members arrange payment and delivery between themselves and are responsible for them.
 
 ## Photos and trademarks
 

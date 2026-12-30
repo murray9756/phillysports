@@ -25,8 +25,9 @@ import fs from 'fs/promises';
 import path from 'path';
 import Anthropic from '@anthropic-ai/sdk';
 import { MongoClient } from 'mongodb';
-import { put } from '@vercel/blob';
 import sharp from 'sharp';
+import { PHOTO_SIDES, photoUrls, storeSide } from '../api/cards/_lib/card-photos.js';
+import { removePhotos } from '../api/cards/_lib/photo-store.js';
 
 // Image processing settings
 const BACKGROUND_COLOR = { r: 25, g: 25, b: 35, alpha: 1 }; // Dark navy/charcoal - high contrast
@@ -194,73 +195,13 @@ async function detectCardBoundaries(imagePath) {
 }
 
 /**
- * Process an image: rotate and create high-quality renditions
- * Uses lanczos3 for sharp downscaling and light sharpening to preserve detail
+ * Check the photo, remove hidden data (place, device), rotate it upright, create the high-quality renditions and
+ * upload them to Vercel Blob: the steps of the upload on the site, with the sizes and quality set above
  */
-async function processCardImage(imagePath) {
-    // Read and auto-rotate based on EXIF
-    const buffer = await sharp(await fs.readFile(imagePath))
-        .rotate()
-        .toBuffer();
-
-    const meta = await sharp(buffer).metadata();
-    const longestSide = Math.max(meta.width, meta.height);
-
-    // Create renditions at different sizes
-    const renditions = {};
-    for (const [size, maxDim] of Object.entries(RENDITION_SIZES)) {
-        if (longestSide <= maxDim) {
-            // Image smaller than target - just convert to webp with light sharpening
-            renditions[size] = await sharp(buffer)
-                .sharpen({ sigma: 0.5 })
-                .webp({ quality: WEBP_QUALITY })
-                .toBuffer();
-        } else {
-            // Resize down with lanczos3 (sharpest) + light sharpen to restore detail
-            renditions[size] = await sharp(buffer)
-                .resize({ width: maxDim, height: maxDim, fit: 'inside', kernel: 'lanczos3' })
-                .sharpen({ sigma: 0.5 })
-                .webp({ quality: WEBP_QUALITY })
-                .toBuffer();
-        }
-    }
-
-    // Get dimensions from md size for display
-    const mdMeta = await sharp(renditions.md).metadata();
-
-    return {
-        renditions,
-        width: mdMeta.width,
-        height: mdMeta.height
-    };
-}
-
-/**
- * Upload processed image renditions to Vercel Blob
- */
-async function uploadRenditions(cardId, side, processedImage) {
-    const urls = {};
-
-    for (const [size, buffer] of Object.entries(processedImage.renditions)) {
-        const filename = `cards/${cardId}/${side}-${size}.webp`;
-        const blob = await put(filename, buffer, {
-            access: 'public',
-            contentType: 'image/webp',
-            addRandomSuffix: false,
-            allowOverwrite: true,
-            token: BLOB_READ_WRITE_TOKEN
-        });
-        urls[size] = blob.url;
-    }
-
-    return {
-        sm: urls.sm,
-        md: urls.md,
-        lg: urls.lg,
-        w: processedImage.width,
-        h: processedImage.height,
-        holder: null
-    };
+async function storeCardImage(imagePath, cardId, side) {
+    const sizes = side.startsWith('angle') ? { lg: RENDITION_SIZES.md } : RENDITION_SIZES;
+    return storeSide(cardId, side, await fs.readFile(imagePath), { maxBytes: 40 * 1024 * 1024, minSide: 1 },
+        { sizes, quality: WEBP_QUALITY, sharpen: { sigma: 0.5 } });
 }
 
 /**
@@ -397,54 +338,34 @@ async function processImage(imagePath, cards, results) {
         else if (lowerName.includes('front')) side = 'front';
         else if (lowerName.includes('angle1')) side = 'angle1';
         else if (lowerName.includes('angle2')) side = 'angle2';
+        if (!PHOTO_SIDES.includes(side)) side = 'front';
 
         if (dryRun) {
             console.log(`  [DRY RUN] Would upload as ${side} image`);
             results.matched.push({ file: filename, card: best.card, side, score: best.score });
         } else {
-            // Process image: rotate and create high-quality renditions (no AI cropping)
-            console.log(`  Processing image...`);
-            const processedImage = await processCardImage(imagePath, null);
+            // Process image: clean, rotate and create high-quality renditions (no AI cropping), then upload
+            console.log(`  Processing and uploading ${side} renditions...`);
+            const stored = await storeCardImage(imagePath, best.card.id, side);
 
-            // Upload renditions
-            console.log(`  Uploading ${side} renditions...`);
-            const renditions = await uploadRenditions(best.card.id, side, processedImage);
-
-            // Build the images object - handle case where images is null
-            const currentImages = best.card.images || {};
-
-            let newImages;
-            if (side === 'angle1' || side === 'angle2') {
-                newImages = {
-                    ...currentImages,
-                    [side]: { url: renditions.md },
-                    displayMode: 'card'
-                };
-            } else {
-                // front or back
-                newImages = {
-                    ...currentImages,
-                    [side]: {
-                        ...(currentImages[side] || {}),
-                        renditions
-                    },
-                    displayMode: 'card'
-                };
-            }
-
+            // Only this side is written: the other photos of the card may be processed at the same moment.
+            // A card without photos has images: null, which cannot take a field
+            await cards.updateOne({ id: best.card.id, images: null }, { $set: { images: {} } });
             await cards.updateOne(
                 { id: best.card.id },
                 {
                     $set: {
-                        images: newImages,
+                        [`images.${side}`]: stored,
+                        'images.displayMode': 'card',
                         updatedAt: new Date().toISOString()
                     }
                 }
             );
 
+            await removePhotos(photoUrls(best.card.images?.[side]), best.card.id); // the replaced files
+
             console.log(`  ✓ Uploaded and linked to ${best.card.id}`);
-            console.log(`    Renditions: sm=${renditions.w}px, md=${renditions.w}px, lg=${renditions.w}px`);
-            results.uploaded.push({ file: filename, card: best.card, side, renditions });
+            results.uploaded.push({ file: filename, card: best.card, side, url: photoUrls(stored).pop() });
         }
 
     } catch (err) {

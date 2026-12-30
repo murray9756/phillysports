@@ -22,7 +22,9 @@
   ],
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/post", "destination": "/post.html" }
+    { "source": "/post", "destination": "/post.html" },
+    { "source": "/cards/c/:id", "destination": "/api/cards/share?id=:id" },
+    { "source": "/cards/c/:id/", "destination": "/api/cards/share?id=:id" }
   ],
   "crons": [
     {

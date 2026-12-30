@@ -6,6 +6,7 @@ import { ObjectId } from 'mongodb';
 import { getCollection } from '../../lib/mongodb.js';
 import { authenticate } from '../../lib/auth.js';
 import { getUserInfo, hasBlockRelationship } from '../../lib/community.js';
+import { withinMessageLimit } from '../../lib/messageLimit.js';
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -108,9 +109,11 @@ async function handleStartConversation(req, res, auth) {
         }
 
         // Cannot message yourself
-        if (userId === auth.userId) {
+        if (new ObjectId(userId).toString() === auth.userId) {
             return res.status(400).json({ error: 'Cannot start conversation with yourself' });
         }
+
+        if (!await withinMessageLimit(res, 'start', auth.userId, userId)) return;
 
         // Check if user exists
         const users = await getCollection('users');

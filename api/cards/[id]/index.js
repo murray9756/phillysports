@@ -1,12 +1,18 @@
 /**
  * Individual Card API
- * GET /api/cards/[id] - Get card by ID
+ * GET /api/cards/[id] - Get card by ID (its owner also gets the review state and sees changes that wait)
  * PATCH /api/cards/[id] - Update card (owner only)
  * DELETE /api/cards/[id] - Delete card (owner only)
  */
 
 import { getCollection } from '../../lib/mongodb.js';
-import { authenticate } from '../../lib/auth.js';
+import { authenticate, getTokenFromRequest } from '../../lib/auth.js';
+import { checkFields, itemType, plainId, readCardSafely } from '../_lib/record.js';
+import { withEstimate } from '../_lib/estimate.js';
+import { withinLimit } from '../_lib/limits.js';
+import { isOwnedBy } from '../_lib/owner.js';
+import { removePhotos } from '../_lib/photo-store.js';
+import { allFiles, hiddenByModerator, MAX_TRIES, ownerCard, ownerChange, withDraft } from '../_lib/review.js';
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -18,9 +24,9 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const cardId = req.query.id;
+    const cardId = plainId(req.query.id);
 
-    if (!cardId || !/^[a-zA-Z0-9-]+$/.test(cardId)) {
+    if (!cardId) {
         return res.status(400).json({ error: 'Invalid card ID' });
     }
 
@@ -28,10 +34,11 @@ export default async function handler(req, res) {
         const cards = await getCollection('cards');
 
         if (req.method === 'GET') {
-            const card = await cards.findOne(
-                { id: cardId },
-                { projection: { _id: 0 } }
-            );
+            const doc = await cards.findOne({ id: cardId });
+            const reader = doc && getTokenFromRequest(req) ? await authenticate(req) : null;
+            const isOwner = isOwnedBy(doc, reader?.userId);
+            if (isOwner) res.setHeader('Cache-Control', 'private, no-store');
+            const card = isOwner ? ownerCard(doc) : readCardSafely(doc, withEstimate);
 
             if (!card) {
                 return res.status(404).json({ error: 'Card not found' });
@@ -47,37 +54,41 @@ export default async function handler(req, res) {
         }
 
         const card = await cards.findOne({ id: cardId });
-        if (!card) {
+        const userId = user._id?.toString() || user.userId;
+        // others learn nothing about a card that is not public
+        if (!card || (card.hidden === true && !hiddenByModerator(card)) || (!isOwnedBy(card, userId) && !readCardSafely(card))) {
             return res.status(404).json({ error: 'Card not found' });
         }
 
-        const userId = user._id?.toString() || user.userId;
-        if (card.ownerId !== userId) {
+        if (!isOwnedBy(card, userId)) {
             return res.status(403).json({ error: 'You do not own this card' });
         }
 
         if (req.method === 'PATCH') {
-            const updates = req.body || {};
-
-            // Fields that can be updated
-            const allowedFields = [
-                'title', 'subtitle', 'tags', 'publicNotes',
-                'attributes', 'valuation'
-            ];
-
-            const $set = { updatedAt: new Date().toISOString() };
-            for (const field of allowedFields) {
-                if (updates[field] !== undefined) {
-                    $set[field] = updates[field];
-                }
+            if (card.hidden === true) {
+                return res.status(409).json({ error: 'A moderator has hidden this card. It cannot be changed.' });
             }
 
-            await cards.updateOne({ id: cardId }, { $set });
+            const type = itemType(card.type) || 'other';
+            let saved = false;
+            for (let doc = card, tries = 0; doc && !saved && tries < MAX_TRIES; tries++) {
+                const { fields, problems } = checkFields(req.body || {}, type, withDraft(doc));
+                if (problems.length) {
+                    return res.status(400).json({ error: problems[0], problems });
+                }
 
-            const updated = await cards.findOne(
-                { id: cardId },
-                { projection: { _id: 0 } }
-            );
+                if (tries === 0 && !await withinLimit(res, 'edit', userId)) return;
+
+                const { filter, $set } = ownerChange(doc, { fields }, new Date().toISOString());
+                const { matchedCount } = await cards.updateOne({ id: cardId, ownerId: card.ownerId, ...filter }, { $set });
+                saved = matchedCount === 1;
+                if (!saved) doc = await cards.findOne({ id: cardId, ownerId: card.ownerId }); // changed in the meantime
+            }
+            if (!saved) {
+                return res.status(409).json({ error: 'The card was changed at the same moment. Please try again.' });
+            }
+
+            const updated = ownerCard(await cards.findOne({ id: cardId }));
 
             return res.status(200).json({
                 success: true,
@@ -86,7 +97,11 @@ export default async function handler(req, res) {
         }
 
         if (req.method === 'DELETE') {
-            await cards.deleteOne({ id: cardId });
+            if (!await withinLimit(res, 'edit', userId)) return;
+
+            const { deletedCount } = await cards.deleteOne({ id: cardId, ownerId: card.ownerId });
+            // the photos after the record: a failure leaves files behind (logged), never a card without photos
+            if (deletedCount) await removePhotos(allFiles(card), cardId);
 
             return res.status(200).json({
                 success: true,

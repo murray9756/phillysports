@@ -38,6 +38,7 @@ export const SORTS = {
   grade: { label: 'Grade', dir: 'desc' },
   title: { label: 'Title', dir: 'asc' },
   popularity: { label: 'Popularity', dir: 'desc' },
+  ask: { label: 'Asking price', dir: 'asc' },
 };
 export const DEFAULT_SORT = 'value';
 
@@ -267,6 +268,9 @@ export function query(items, state, opts = {}) {
     ...facetCounts(items, s, opts),
   };
 }
+
+/** Copies of an entry (1 when nothing is recorded). */
+export const copies = (item) => (item && item.qty > 1 ? item.qty : 1);
 
 /** Sum of value (v / vl / vh) over items. */
 export function totals(items, get = getIndexValue) {

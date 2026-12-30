@@ -142,7 +142,7 @@ html.sc-scroll-locked body, html.site-sheet-open body { overflow: hidden; }
 /* ================================================================ section menu: Gallery, Stats, About */
 #cards-root .cc-nav { background: var(--cc-surface-2); border-bottom: 1px solid var(--cc-border); }
 #cards-root .cc-nav__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--cc-space-6); }
-#cards-root .cc-nav__links { display: flex; gap: var(--cc-space-1); margin: 0 calc(-1 * var(--cc-space-3)); padding: 0; list-style: none; }
+#cards-root .cc-nav__links { display: flex; flex-wrap: wrap; gap: var(--cc-space-1); margin: 0 calc(-1 * var(--cc-space-3)); padding: 0; list-style: none; }
 #cards-root .cc-nav__links a {
   display: flex; align-items: center; min-height: 44px; padding: 3px var(--cc-space-3) 0; border-bottom: 3px solid transparent;
   color: var(--cc-text); font-size: var(--cc-fs-sm); font-weight: var(--cc-fw-bold); letter-spacing: .5px; text-transform: uppercase; text-decoration: none;
@@ -1485,9 +1485,6 @@ html.sc-scroll-locked body, html.site-sheet-open body { overflow: hidden; }
   padding-top: var(--cc-space-4);
   border-top: 1px solid var(--cc-line);
 }
-body.modal-open {
-  overflow: hidden;
-}
 
 /* ================================================================ philly toggle */
 #cards-root .site-philly-toggle {
@@ -1520,6 +1517,22 @@ body.modal-open {
   font-size: 1.25rem;
   line-height: 1;
 }
+
+/* ================================================================ sale or trade */
+#cards-root :is(sc-listing, sc-contact-owner, sc-price-context, sc-manage-card, sc-report-card, sc-moderate-card) { display: block; }
+#cards-root :is(sc-listing, sc-contact-owner, sc-price-context, sc-manage-card, sc-report-card, sc-moderate-card)[hidden], #cards-root .sc-listing [hidden] { display: none; }
+#cards-root .sc-listing__price { margin: 0; }
+#cards-root .sc-listing__price strong { font-size: var(--cc-fs-xl); }
+#cards-root .sc-listing__wants { margin: 0; overflow-wrap: anywhere; }
+#cards-root .sc-listing__error { margin: 0; color: var(--cc-danger); }
+#cards-root sc-contact-owner textarea { min-height: 150px; }
+#cards-root .site-review__list { list-style: none; margin: var(--cc-space-4) 0 0; padding: 0; }
+#cards-root .site-review td, #cards-root .site-review li p { overflow-wrap: anywhere; }
+#cards-root .site-review__photos { display: flex; flex-wrap: wrap; gap: var(--cc-space-4); }
+#cards-root .site-review__photos figure { margin: 0; }
+#cards-root .site-review__photos img { width: 120px; height: 168px; object-fit: contain; background: var(--cc-surface-2); }
+#cards-root .sc-tile__ask { margin: 0; font-weight: var(--cc-fw-bold); line-height: 1.2; }
+#cards-root .sc-tile__ask span { color: var(--cc-text-muted); font-size: var(--cc-fs-sm); font-weight: var(--cc-fw-medium); }
 
 /* ================================================================ where the site's dark-mode rules reach in with !important
    js/header.js recolours article, aside, th, .panel, .section, headings and form fields. Most of that is what we want;
