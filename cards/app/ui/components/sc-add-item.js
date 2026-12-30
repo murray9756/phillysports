@@ -2,7 +2,8 @@
  * Add Item Component
  *
  * Modal dialog for adding new items to the collection.
- * Fetches item types from the API and renders a form based on selected type.
+ * Renders a form based on the selected type. The gallery hands over the item types (el.types = index.types);
+ * without them they are fetched from the API.
  *
  * Usage:
  *   <sc-add-item></sc-add-item>
@@ -13,7 +14,9 @@
  */
 
 import { ScElement, define } from './base.js';
-import { html, esc } from '../lib/dom.js';
+import { html, emit, lockScroll, unlockScroll } from '../lib/dom.js';
+
+const LOCK = 'add-item'; // scroll-lock owner while the dialog is open
 
 const BASIC_SPORTS = [
     { value: 'baseball', label: 'Baseball' },
@@ -25,20 +28,25 @@ const BASIC_SPORTS = [
 ];
 
 export class ScAddItem extends ScElement {
-    static observedAttributes = [];
+    static props = ['types'];
 
-    constructor() {
-        super();
-        this._types = null;
+    get types() { return this._types || null; }
+    set types(v) { this._types = v; this.requestUpdate(); }
+
+    setup() {
         this._selectedType = null;
         this._isOpen = false;
         this._loading = false;
         this._error = null;
+        this._values = {}; // what was typed, kept when the form is drawn again
     }
 
-    connectedCallback() {
-        this.render();
-        this.fetchTypes();
+    connected() {
+        if (!this._types) this.fetchTypes();
+    }
+
+    disconnected() {
+        unlockScroll(LOCK);
     }
 
     async fetchTypes() {
@@ -58,8 +66,9 @@ export class ScAddItem extends ScElement {
         this._isOpen = true;
         this._selectedType = null;
         this._error = null;
+        this._values = {};
         this.render();
-        document.body.classList.add('modal-open');
+        lockScroll(LOCK);
         requestAnimationFrame(() => {
             const dialog = this.querySelector('.add-item-modal');
             if (dialog) dialog.focus();
@@ -70,7 +79,7 @@ export class ScAddItem extends ScElement {
         this._isOpen = false;
         this._selectedType = null;
         this._error = null;
-        document.body.classList.remove('modal-open');
+        unlockScroll(LOCK);
         this.render();
     }
 
@@ -86,6 +95,7 @@ export class ScAddItem extends ScElement {
 
         const form = e.target;
         const formData = new FormData(form);
+        this._values = Object.fromEntries(formData);
 
         const title = formData.get('title')?.trim();
         if (!title) {
@@ -141,7 +151,7 @@ export class ScAddItem extends ScElement {
 
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || 'Failed to create item');
+                throw new Error(data.error || 'The item could not be added. Please try again.');
             }
 
             const data = await res.json();
@@ -149,13 +159,10 @@ export class ScAddItem extends ScElement {
             this.close();
 
             // Dispatch event and navigate
-            this.dispatchEvent(new CustomEvent('sc-item-created', {
-                bubbles: true,
-                detail: { item: data.item }
-            }));
+            emit(this, 'sc-item-created', { item: data.item });
 
-            // Navigate to new item
-            window.location.hash = `#/${data.item.id}`;
+            // Navigate to new item (the page loads the list again when it does not know the card yet)
+            window.location.hash = `#/c/${encodeURIComponent(data.item.id)}`;
 
         } catch (err) {
             this._loading = false;
@@ -195,7 +202,7 @@ export class ScAddItem extends ScElement {
                         ${typeList.map(t => html`
                             <button type="button" class="type-btn" data-type="${t.key}">
                                 <span class="type-icon">${t.icon}</span>
-                                <span class="type-label">${esc(t.label)}</span>
+                                <span class="type-label">${t.label}</span>
                             </button>
                         `)}
                     </div>
@@ -210,10 +217,10 @@ export class ScAddItem extends ScElement {
                 <form class="add-item-form" data-form>
                     <div class="form-header">
                         <button type="button" class="btn btn--ghost btn--sm" data-back>&larr; Back</button>
-                        <span class="type-badge">${typeDef.icon || ''} ${esc(typeDef.label || this._selectedType)}</span>
+                        <span class="type-badge">${typeDef.icon || ''} ${typeDef.label || this._selectedType}</span>
                     </div>
 
-                    ${this._error ? html`<div class="form-error">${esc(this._error)}</div>` : ''}
+                    ${this._error ? html`<div class="form-error" role="alert">${this._error}</div>` : ''}
 
                     <div class="form-group">
                         <label for="add-title">Title *</label>
@@ -348,6 +355,9 @@ export class ScAddItem extends ScElement {
         // Form submission
         const form = this.querySelector('[data-form]');
         if (form) {
+            for (const [name, value] of Object.entries(this._values)) {
+                if (form.elements[name]) form.elements[name].value = value;
+            }
             form.addEventListener('submit', (e) => this.submit(e));
         }
 
@@ -361,4 +371,4 @@ export class ScAddItem extends ScElement {
     }
 }
 
-customElements.define('sc-add-item', ScAddItem);
+define('sc-add-item', ScAddItem);

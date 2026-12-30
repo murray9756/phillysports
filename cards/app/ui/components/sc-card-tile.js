@@ -6,6 +6,7 @@
 //   optional extras: status, needsReview (bool), retake ({sides, reasons, severity?} or true), imgUrl (used instead of img)
 //   retake.severity "suggested" (or retake.suggested with requested false) shows the softer "Reshoot advisable"
 //   badge; a requested retake shows the warning badge.
+//   rs (review state, own cards only) shows as a badge with the attribute show-review ("My Cards").
 // Orientation: landscape when w > h (index w/h = the front rendition; app: thumbSize), else from the loaded
 //   image's natural size. The 5:7 media cell stays uniform: a landscape card is centred (letterboxed) on the
 //   neutral backing, never stretched or cropped (media gets data-orientation="portrait|landscape").
@@ -17,6 +18,8 @@ import { esc, emit, boolAttr, resolveUrl, icon } from '../lib/dom.js';
 import { flagLabel, statusLabel, orientationOf } from '../lib/format.js';
 import { placeholderCard } from '../lib/placeholder.js';
 import { nameHue } from '../lib/sports.js';
+import { askingPrice, listingPill } from '../lib/listing.js';
+import { reviewInfo } from '../lib/review.js';
 import './sc-grade-badge.js';
 import './sc-value.js';
 import './sc-retake-badge.js';
@@ -74,6 +77,9 @@ export class ScCardTile extends ScElement {
     const hasValue = typeof it.v === 'number' && Number.isFinite(it.v) && it.v > 0;
     const flags = (it.f || []).filter((f) => f !== 'graded').slice(0, 3);
     const gr = it.gr || null;
+    const pill = listingPill(it.ls);
+    const ask = askingPrice(it.ask);
+    const review = boolAttr(this, 'show-review') ? reviewInfo(it.rs) : null;
     const selectable = boolAttr(this, 'selectable');
     const rt = it.retake;
     const advisable = Boolean(rt && rt !== true && (rt.severity === 'suggested' || (rt.requested === false && (rt.suggested || (rt.suggestions || []).length))));
@@ -91,6 +97,8 @@ export class ScCardTile extends ScElement {
             <img src="${esc(src)}" alt="" loading="lazy" decoding="async" width="${esc(it.w || 400)}" height="${esc(it.h || 560)}"${it.w > 0 && it.h > 0 ? ` style="aspect-ratio:${Number(it.w)} / ${Number(it.h)}"` : ''}>
             <span class="sc-tile__overlay">
               ${it.status ? `<span class="pill" data-status="${esc(it.status)}">${esc(statusLabel(it.status))}</span>` : ''}
+              ${pill ? `<span class="${pill.cls}">${esc(pill.label)}</span>` : ''}
+              ${review ? `<span class="${review.cls}" data-review="${esc(it.rs)}">${esc(review.label)}</span>` : ''}
               ${it.needsReview ? `<span class="pill pill--warning" title="Needs review">${icon('review', { cls: 'icon--sm' })}Review</span>` : ''}
               ${retake ? `<sc-retake-badge compact${advisable ? ' severity="suggested"' : ''} sides="${esc(rtSides.join(','))}" reasons="${esc(rtReasons.join(','))}"></sc-retake-badge>` : ''}
             </span>
@@ -100,11 +108,12 @@ export class ScCardTile extends ScElement {
             ${team ? `<p class="sc-tile__sub sc-tile__team truncate">${it.year ? `<span class="num">${esc(it.year)}</span> · ` : ''}<span class="sc-tile__dot" style="--cc-dot-h:${nameHue(team)}" aria-hidden="true"></span>${esc(team)}</p>` : ''}
             ${sub ? `<p class="sc-tile__sub truncate">${esc(sub)}</p>` : ''}
             <div class="sc-tile__foot">
+            ${ask ? `<p class="sc-tile__ask num"><span>Asking</span> ${esc(ask)}</p>` : pill && it.oto ? '<p class="sc-tile__ask"><span>Open to offers</span></p>' : ''}
             ${showValue && hasValue ? `<p class="sc-tile__price"><span class="visually-hidden">Estimated value </span><sc-value variant="chip" mid="${esc(it.v)}" currency="${esc(it.cur || 'USD')}"></sc-value></p>` : ''}
-            ${showValue && !hasValue && this.getAttribute('show-value') === 'all' ? '<p class="sc-tile__price sc-tile__price--none">Not yet valued</p>' : ''}
-            ${it.qty > 1 ? `<span class="sc-tile__qty" title="${it.qty} copies">×${it.qty}</span>` : ''}
+            ${showValue && !hasValue && !pill && this.getAttribute('show-value') === 'all' ? '<p class="sc-tile__price sc-tile__price--none">Not yet valued</p>' : ''}
+            ${it.qty > 1 ? `<span class="sc-tile__qty" title="${esc(it.qty)} copies">×${esc(it.qty)}</span>` : ''}
             <div class="sc-tile__meta">
-              ${it.type && it.type !== 'card' && it.typeIcon ? `<span class="sc-tile__type" title="${esc(it.typeLabel || it.type)}">${it.typeIcon}</span>` : ''}
+              ${it.type && it.type !== 'card' && it.typeIcon ? `<span class="sc-tile__type" title="${esc(it.typeLabel || it.type)}">${esc(it.typeIcon)}</span>` : ''}
               <sc-grade-badge size="sm" company="${esc(gr ? gr.c || '' : '')}" grade="${esc(gr && gr.g != null ? gr.g : '')}"></sc-grade-badge>
               ${flags.map((f) => `<span class="flag flag--${esc(f)}">${esc(flagLabel(f))}</span>`).join('')}
               ${it.gs === 'should-grade' ? '<sc-grading-status size="sm" subtle status="should-grade"></sc-grading-status>' : ''}

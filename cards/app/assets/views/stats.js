@@ -45,11 +45,11 @@ export function renderStats(app, root) {
           <p class="text-sm muted">${m.candidates ? `${number(m.candidates)} raw ${m.candidates === 1 ? 'card looks' : 'cards look'} worth sending to a grader (estimates; verify fees before sending).` : 'No raw card currently looks worth sending to a grader.'}</p></div>
         <div class="cluster">
           <sc-stat label="Should be graded" value="${m.candidates}" format="number"></sc-stat>
-          ${m.candidates ? html`<a class="btn btn--primary" href="${galleryHref(`${GS_KEY}=should-grade`)}">${icon('star')}See ${m.candidates === 1 ? 'it' : 'them'}</a>` : ''}
+          ${m.candidates ? html`<a class="btn btn--primary" href="${galleryHref(`${GS_KEY}=should-grade`, true)}">${icon('star')}See ${m.candidates === 1 ? 'it' : 'them'}</a>` : ''}
         </div>
       </div>
     </div>` : ''}
-    <sc-sport-nav label="Browse by sport" href="#/?sport={v}" all-href="#/" total="${m.count}"></sc-sport-nav>
+    <sc-sport-nav label="Browse by sport" href="#/?sport={v}&philly=all" all-href="#/?philly=all" total="${m.count}"></sc-sport-nav>
     <div class="grid grid--2">
       <div class="panel"><sc-bar-chart data-key="sport" label="By sport" interactive></sc-bar-chart></div>
       <div class="panel"><sc-bar-chart data-key="decade" label="By decade" no-sort interactive></sc-bar-chart></div>
@@ -60,8 +60,8 @@ export function renderStats(app, root) {
       ${Object.keys(m.popularity).length ? html`<div class="panel"><sc-bar-chart data-key="${POP_KEY}" label="By popularity" no-sort interactive></sc-bar-chart></div>` : ''}
       ${Object.keys(m.trend).length ? html`<div class="panel"><sc-bar-chart data-key="${TREND_KEY}" label="Price trend" no-sort interactive></sc-bar-chart></div>` : ''}
     </div>
-    ${m.top.length ? html`<sc-shelf data-top heading="Most valuable" href="${galleryHref('')}" link-label="See all by value" show-value="${opts.valuesShown ? 'all' : 'none'}"></sc-shelf>` : ''}
-    ${m.recent.length ? html`<sc-shelf data-recent heading="Recently added" href="${galleryHref('sort=addedAt')}" link-label="See all new" show-value="${opts.valuesShown ? 'all' : 'none'}"></sc-shelf>` : ''}
+    ${m.top.length ? html`<sc-shelf data-top heading="Most valuable" href="${galleryHref('', true)}" link-label="See all by value" show-value="${opts.valuesShown ? 'all' : 'none'}"></sc-shelf>` : ''}
+    ${m.recent.length ? html`<sc-shelf data-recent heading="Recently added" href="${galleryHref('sort=addedAt', true)}" link-label="See all new" show-value="${opts.valuesShown ? 'all' : 'none'}"></sc-shelf>` : ''}
   </section>`);
 
   const types = app.index.types || {};
@@ -81,7 +81,7 @@ export function renderStats(app, root) {
     c.data = data;
     c.addEventListener('sc-bar-select', (e) => {
       if (!e.detail.label || e.detail.label === 'Other') return;
-      location.hash = galleryHref(`${encodeURIComponent(c.dataset.key)}=${encodeURIComponent(e.detail.label)}`);
+      location.hash = galleryHref(`${encodeURIComponent(c.dataset.key)}=${encodeURIComponent(e.detail.label)}`, true);
     });
   }
   const nav = root.querySelector('sc-sport-nav');

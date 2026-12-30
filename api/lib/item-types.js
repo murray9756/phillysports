@@ -27,7 +27,7 @@ export const ITEM_TYPES = {
             relic: { type: 'relic', label: 'Relic/Memorabilia' },
             grading: { type: 'grading', label: 'Grading' }
         },
-        facets: ['sport', 'year', 'set', 'team', 'player', 'grader', 'grade', 'flags', 'value']
+        facets: ['sport', 'year', 'decade', 'set', 'team', 'player', 'grader', 'grade', 'flags', 'value', 'gs']
     },
 
     ticket: {

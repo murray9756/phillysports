@@ -180,13 +180,26 @@
     <script>
         // Theme is handled by header.js
 
+        // Where to go after signing in: ?redirect= when it is a path on this site, otherwise the home page
+        function redirectTarget(search, origin) {
+            const to = new URLSearchParams(search).get('redirect') || '';
+            const path = to.split(/[?#]/)[0];
+            if (!/^\/(?!\/)/.test(to) || /[\\\s\u0000-\u001f\u007f]/.test(to) || /%(?:2f|5c|25|[01][0-9a-f]|7f)/i.test(path)) return '/';
+            try {
+                const url = new URL(to, origin);
+                return url.origin === origin && !url.pathname.startsWith('//') ? url.href : '/';
+            } catch (error) {
+                return '/';
+            }
+        }
+
         // Check if already logged in
         async function checkAuth() {
             try {
                 const response = await fetch('/api/auth/me');
                 const data = await response.json();
                 if (data.user) {
-                    window.location.href = '/';
+                    window.location.href = redirectTarget(window.location.search, window.location.origin);
                 }
             } catch (error) {
                 // Not logged in, stay on page
@@ -240,7 +253,7 @@
 
                 // Redirect after short delay
                 setTimeout(() => {
-                    window.location.href = '/';
+                    window.location.href = redirectTarget(window.location.search, window.location.origin);
                 }, 1000);
             } catch (error) {
                 errorMessage.textContent = error.message;

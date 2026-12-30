@@ -9,11 +9,12 @@ import { html, icon, on, lockScroll, unlockScroll } from '../../ui/lib/dom.js';
 import { number, money } from '../../ui/lib/format.js';
 import {
   PAGE_SIZE, sidebarFacets, sortOptions, facetLabels, galleryModel, activeChips, removeChip, applyFacetChange,
-  activeFilterCount, bucketLabel, serializeState, itemHref, siteOptions, narrowOptions,
-  selectSport, listingHeading, showHome, heroModel, galleryHref, selectionValue, valueSelection, NOT_VALUED, NOT_VALUED_LABEL,
+  activeFilterCount, bucketLabel, siteGet, serializeState, itemHref, siteOptions, narrowOptions,
+  isCardType, presentTypes, selectSport, listingHeading, isOwnView, phillyOnly, everything, showHome, heroModel, galleryHref, selectionValue, valueSelection, NOT_VALUED, NOT_VALUED_LABEL,
 } from '../lib/model.js';
+import { copies, valueBucket } from '../../ui/lib/filter.js';
 
-const FACET_FORMAT = { year: 'year', grade: 'grade' };
+const FACET_FORMAT = { year: 'year', grade: 'grade', ask: 'money' };
 const SHEET_LOCK = 'site-filter-sheet'; // scroll-lock owner while the mobile filter sheet is open
 const WIDE = typeof matchMedia === 'function' ? matchMedia('(min-width: 960px)') : null; // side panel, not a sheet
 
@@ -52,8 +53,7 @@ export function createGallery(app) {
   const index = app.index;
   const opts = siteOptions(index);
   const items = index.items || [];
-  const typeNames = Object.keys(index.types || {});
-  const noun = typeNames.length === 1 && typeNames[0] === 'sports-card' ? ['card', 'cards'] : ['item', 'items'];
+  const noun = presentTypes(index).every(isCardType) ? ['card', 'cards'] : ['item', 'items'];
   const plural = (n) => `${number(n)} ${n === 1 ? noun[0] : noun[1]}`;
   const sidebar = sidebarFacets(index);
   const hero = heroModel(index);
@@ -119,8 +119,8 @@ export function createGallery(app) {
     <div data-home>
       ${heroHtml(hero)}
       <div class="container site-shelves">
-        ${opts.valuesShown && hero.top.length ? html`<sc-shelf data-shelf="top" heading="Most valuable" href="${galleryHref('')}" link-label="See all by value" show-value="all"></sc-shelf>` : ''}
-        ${hero.recent.length ? html`<sc-shelf data-shelf="recent" heading="Recently added" href="${galleryHref('sort=addedAt')}" link-label="See all new" show-value="${opts.valuesShown ? 'all' : 'none'}"></sc-shelf>` : ''}
+        ${opts.valuesShown && hero.top.length ? html`<sc-shelf data-shelf="top" heading="Most valuable" href="${galleryHref('', true)}" link-label="See all by value" show-value="all"></sc-shelf>` : ''}
+        ${hero.recent.length ? html`<sc-shelf data-shelf="recent" heading="Recently added" href="${galleryHref('sort=addedAt', true)}" link-label="See all new" show-value="${opts.valuesShown ? 'all' : 'none'}"></sc-shelf>` : ''}
       </div>
     </div>
     <section class="container section site-listing" data-listing>
@@ -168,6 +168,7 @@ export function createGallery(app) {
           <div class="site-sentinel" data-sentinel aria-hidden="true"></div>
           <div class="cluster site-more" data-morewrap hidden><button type="button" class="btn btn--outline" data-more>Show more</button></div>
           <sc-empty icon="search" heading="No ${noun[1]} match" message="Try a different sport, search or filter." data-nomatch hidden>
+            <button type="button" class="btn btn--primary" data-everything hidden>Look in all ${noun[1]}</button>
             <button type="button" class="btn btn--primary" data-clear>Clear filters</button>
           </sc-empty>
         </div>
@@ -202,21 +203,23 @@ export function createGallery(app) {
       more: el.querySelector('[data-more]'),
       moreWrap: el.querySelector('[data-morewrap]'),
       nomatch: el.querySelector('[data-nomatch]'),
+      everything: el.querySelector('[data-everything]'),
       scrim: el.querySelector('[data-scrim]'),
     };
     refs.sort.options = sortOptions(index);
+    refs.addItem.types = index.types;
 
     // shelves: tiles open the card with a query that makes prev/next follow the shelf's order
     const top = el.querySelector('sc-shelf[data-shelf="top"]');
-    if (top) { top.hrefFor = (it) => itemHref(it.id, ''); top.items = hero.top; }
+    if (top) { top.hrefFor = (it) => itemHref(it.id, everything()); top.items = hero.top; }
     const recent = el.querySelector('sc-shelf[data-shelf="recent"]');
-    if (recent) { recent.hrefFor = (it) => itemHref(it.id, 'sort=addedAt'); recent.items = hero.recent; }
+    if (recent) { recent.hrefFor = (it) => itemHref(it.id, everything('sort=addedAt')); recent.items = hero.recent; }
     // "See all" on a shelf: apply its sort and jump to the listing (the default sort would not change the hash)
     on(el, 'click', '.sc-shelf__all', (e, a) => {
       e.preventDefault();
       const q = (a.getAttribute('href') || '').split('?')[1] || '';
       const sort = new URLSearchParams(q).get('sort');
-      push({ ...model.state, sort: sort || 'value', dir: undefined });
+      push({ ...model.state, sel: { ...model.state.sel, philly: ['all'] }, sort: sort || 'value', dir: undefined }); // the shelves show the whole collection
       scrollToListing();
     });
 
@@ -245,7 +248,7 @@ export function createGallery(app) {
       const chip = activeChips(model.state, index)[Number(b.dataset.chip)];
       if (chip) push(removeChip(model.state, chip));
     });
-    on(el, 'click', '[data-clear]', () => push({ sort: model.state.sort, dir: model.state.dir }));
+    on(el, 'click', '[data-clear]', () => push({ sel: model.state.sel.philly ? { philly: model.state.sel.philly } : {}, sort: model.state.sort, dir: model.state.dir }));
     refs.open.addEventListener('click', () => setDrawer(true));
     el.querySelector('[data-close]').addEventListener('click', () => setDrawer(false));
     refs.done.addEventListener('click', () => setDrawer(false));
@@ -268,17 +271,18 @@ export function createGallery(app) {
     });
     // Philly Sports toggle: filter to Philly items only (default view)
     refs.phillyOnly.addEventListener('click', () => {
-      // Go to default view (philly=yes)
       const sel = { ...model.state.sel };
       sel.philly = ['yes'];
       push({ ...model.state, sel });
     });
-    refs.phillyAll.addEventListener('click', () => {
-      // Show all items - set philly=all to signal "show everything"
+    const showEverything = () => {
+      // Show all items - set philly=all to signal "show everything"; it stays while other filters are changed
       const sel = { ...model.state.sel };
       sel.philly = ['all'];
       push({ ...model.state, sel });
-    });
+    };
+    refs.phillyAll.addEventListener('click', showEverything);
+    refs.everything.addEventListener('click', showEverything);
     // rotating / resizing into the side-panel layout closes the sheet (its close buttons are hidden there)
     if (WIDE) {
       const onWide = () => { if (WIDE.matches) setDrawer(false); };
@@ -320,6 +324,7 @@ export function createGallery(app) {
     refs.home.hidden = !home;
     refs.sports.selected = state.sel.sport || [];
     refs.sports.options = model.counts.sport || [];
+    refs.sports.setAttribute('total', String(model.reach));
 
     const head = listingHeading(state, index);
     refs.heading.innerHTML = String(home
@@ -336,7 +341,7 @@ export function createGallery(app) {
       const fl = facetEls[f.key];
       if (!fl) continue;
       if (f.key === 'value') {
-        const present = new Set((index.facets.value || []).map((b) => Number(b.v)));
+        const present = new Set(items.map((e) => valueBucket(siteGet(e, 'value'))));
         const sel = valueSelection(state);
         const options = (model.buckets || []).filter((b) => present.has(b.v) || sel.includes(String(b.v)))
           .map((b) => ({ v: String(b.v), n: b.n, label: bucketLabel(b.v, opts.currency) }));
@@ -362,13 +367,16 @@ export function createGallery(app) {
     const n = activeFilterCount(state);
     refs.badge.textContent = String(n);
     refs.badge.hidden = !n;
-    refs.count.textContent = model.count === model.total ? plural(model.total) : `${number(model.count)} of ${plural(model.total)}`;
+    const inHand = model.items.reduce((sum, e) => sum + copies(e), 0);
+    refs.count.textContent = (model.count === model.total ? plural(model.total) : `${number(model.count)} of ${plural(model.total)}`)
+      + (inHand > model.count ? ` (${number(inHand)} counting copies)` : '');
     // value of the listed cards while a filter/search narrows the list (the home hero shows the whole total)
     const sv = model.filtered && model.count ? selectionValue(model.items, index) : null;
     refs.selValue.hidden = !sv;
     refs.selValue.textContent = sv ? sv.text : '';
     refs.done.textContent = `Show ${plural(model.count)}`;
     refs.nomatch.hidden = model.count > 0;
+    refs.everything.hidden = !phillyOnly(state, index); // nothing among Philly Sports: offer the rest
     app.title(model.filtered ? `${head.title} (${plural(model.count)})` : null);
     updateMyCollectionButton();
     updatePhillyToggle();
@@ -376,10 +384,7 @@ export function createGallery(app) {
 
   function updatePhillyToggle() {
     if (!refs || !refs.phillyOnly || !refs.phillyAll) return;
-    // Check if we're showing Philly only or all items
-    // philly=yes means Philly only, no philly param (after normalization) means all
-    const phillyFilter = model?.state?.sel?.philly || [];
-    const isPhillyActive = phillyFilter.includes('yes');
+    const isPhillyActive = Boolean(model) && phillyOnly(model.state, index);
     const isAllActive = !isPhillyActive; // If not philly, we're showing all
     refs.phillyOnly.setAttribute('aria-pressed', String(isPhillyActive));
     refs.phillyOnly.classList.toggle('site-philly-btn--active', isPhillyActive);
@@ -393,6 +398,7 @@ export function createGallery(app) {
     const t = document.createElement('sc-card-tile');
     t.setAttribute('href', itemHref(it.id, lastQs));
     t.setAttribute('show-value', opts.valuesShown ? 'all' : 'none');
+    t.toggleAttribute('show-review', isOwnView(index, model.state));
     t.item = it;
     return t;
   }
@@ -443,18 +449,7 @@ export function createGallery(app) {
     if (!el) build();
     const attached = el.parentNode === root;
     if (!attached) root.replaceChildren(el);
-    // Default to Philly Sports items only if no philly filter is specified
-    let qs = loc.search || '';
-    const params = new URLSearchParams(qs);
-    if (!params.has('philly')) {
-      // No philly param = default to Philly only
-      params.set('philly', 'yes');
-      qs = params.toString();
-    } else if (params.get('philly') === 'all') {
-      // philly=all means show everything - remove the filter
-      params.delete('philly');
-      qs = params.toString();
-    }
+    const qs = loc.search || '';
     if (qs !== lastQs || !model) {
       const wasHome = model ? showHome(model) : null;
       lastQs = qs;

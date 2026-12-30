@@ -7,6 +7,7 @@ import { authenticate } from '../../../lib/auth.js';
 import { hasBlockRelationship, validateMessageContent, getUserInfo } from '../../../lib/community.js';
 import { getPusher } from '../../../lib/pusher.js';
 import { parseMentions } from '../../../lib/mentions.js';
+import { withinMessageLimit } from '../../../lib/messageLimit.js';
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -63,6 +64,8 @@ export default async function handler(req, res) {
         if (blocked) {
             return res.status(403).json({ error: 'Cannot message this user' });
         }
+
+        if (!await withinMessageLimit(res, 'send', auth.userId, otherUserId)) return;
 
         const now = new Date();
         const trimmedContent = content.trim();

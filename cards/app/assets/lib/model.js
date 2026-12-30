@@ -1,12 +1,13 @@
-// View-model helpers. Everything here is derived from data/collection.json (the index) and
-// data/items/<id>.json (one card). The facet/search/sort engine is ui/lib/filter.js.
+// View-model helpers. Everything here is derived from GET /api/cards (the index) and
+// GET /api/cards/<id> (one card). The facet/search/sort engine is ui/lib/filter.js.
 
 import {
   query, applyFilters, stateFromQuery, stateToQuery, normalizeState, toggleValue, clearFacet, neighbours,
-  bucketCounts, bucketRange, VALUE_BUCKETS, SORTS, DEFAULT_FACETS, getIndexValue,
+  bucketCounts, bucketRange, copies, VALUE_BUCKETS, SORTS, DEFAULT_FACETS, getIndexValue,
 } from '../../ui/lib/filter.js';
 import { SECTION } from './section.js';
 import { sportName } from '../../ui/lib/sports.js';
+import { LISTING_LABELS } from '../../ui/lib/listing.js';
 import {
   money, number, titleCase, flagLabel, holderLabel, gradeNumber, serial, decade, date,
 } from '../../ui/lib/format.js';
@@ -29,19 +30,32 @@ const TREND_LABELS = { up: 'Rising', flat: 'Steady', down: 'Falling', unknown: '
  * (option value NOT_VALUED); never combined with a price range (a range only ever matches valued cards).
  */
 export const VALUED_KEY = 'valued';
+/** "Philly Sports" / "All Items" switch (URL: philly=yes, philly=all). Without it the list starts with Philly Sports; see phillyOnly(). */
+export const PHILLY_KEY = 'philly';
+/** Query of a link that is about the whole collection, not only Philly Sports. */
+export const everything = (q = '') => (q ? `${q}&${PHILLY_KEY}=all` : `${PHILLY_KEY}=all`);
+/** Listing status (index `ls`) and asking price in dollars (index `ask`, cents). URL: ls=for-sale&ls=for-trade, ask=10..50 */
+export const LISTING_KEY = 'ls';
+export const ASK_KEY = 'ask';
+/** The "For sale / trade" entry of the section menu. */
+export const OFFERED_HREF = `#/?${everything('ls=for-sale&ls=for-trade')}`;
 export const NOT_VALUED = 'none';
 export const NOT_VALUED_LABEL = 'Not yet valued';
 const VALUED_FACET = { key: VALUED_KEY, label: 'Value', kind: 'value', hidden: true };
 /** True when an index item carries a usable value (a positive finite mid; 0 / missing / NaN = not valued). */
 export const isValued = (item) => Boolean(item) && typeof item.v === 'number' && Number.isFinite(item.v) && item.v > 0;
+/** Sold or given away: stays in the list, marked, but no longer counts in values, totals and value filters. */
+export const isGone = (item) => Boolean(item) && item.ls === 'sold';
 const hasIndexKey = (index, key) => ((index && index.items) || []).some((e) => e && e[key] != null && e[key] !== 'unknown');
 
 /** Accessor for the filter engine: index items plus the virtual "cond" facet. */
 export function siteGet(item, key) {
   if (key === COND_KEY) return item && item.gr && item.gr.c ? 'graded' : 'raw';
-  if (key === VALUED_KEY) return isValued(item) ? 'yes' : 'no';
+  if (key === VALUED_KEY) return isGone(item) ? null : isValued(item) ? 'yes' : 'no';
   // 0 / NaN never count as a value: unvalued cards sort last in value sorts and fail every price range
-  if (key === VALUE_KEY) return isValued(item) ? item.v : null;
+  if (key === VALUE_KEY) return isValued(item) && !isGone(item) ? item.v : null;
+  if (key === LISTING_KEY) return item.ls === 'sale-or-trade' ? ['for-sale', 'for-trade'] : item.ls || 'showcase'; // found under both
+  if (key === ASK_KEY) return item.ask > 0 ? item.ask / 100 : null;
   return getIndexValue(item, key);
 }
 
@@ -58,14 +72,22 @@ export function siteOptions(index) {
     valuesShown: showValues === 'all',
     totalShown: showValues !== 'none',
     generatedAt: index && index.generatedAt ? index.generatedAt : null,
+    priceContext: Boolean(s.features && s.features.priceContext),
   };
 }
 
-/** Basic shape check of a fetched collection.json; throws a readable error. */
+/** Basic shape check of a fetched card list; throws a readable error. */
 export function checkIndex(index) {
-  if (!index || typeof index !== 'object' || !Array.isArray(index.items)) throw new Error('collection.json is not a collection index');
-  if (index.schemaVersion !== 1) throw new Error(`unsupported collection.json schemaVersion ${index.schemaVersion}`);
+  if (!index || typeof index !== 'object' || !Array.isArray(index.items)) throw new Error('the card list has an unexpected form');
+  if (index.schemaVersion !== 1) throw new Error(`unsupported card list version ${index.schemaVersion}`);
   return index;
+}
+
+/** Trading cards; the founding cards were first stored as "sports-card". */
+export const isCardType = (type) => type === 'card' || type === 'sports-card';
+/** The item types that occur in the list (the index describes every type that can be added). */
+export function presentTypes(index) {
+  return Array.from(new Set(((index && index.items) || []).map((e) => e && e.type).filter(Boolean)));
 }
 
 // ------------------------------------------------------------------ facets and sorts
@@ -75,27 +97,34 @@ export function checkIndex(index) {
  * minus facets with no data, minus "value" unless values are shown. A "type" facet is added
  * when the collection holds more than one item type.
  */
+const facetMemo = new WeakMap(); // index -> defs (they only depend on the index)
 export function facetDefs(index) {
+  if (!index || typeof index !== 'object') return buildFacetDefs(index);
+  if (!facetMemo.has(index)) facetMemo.set(index, buildFacetDefs(index));
+  return facetMemo.get(index);
+}
+function buildFacetDefs(index) {
   const opts = siteOptions(index);
   const types = (index && index.types) || {};
-  const data = (index && index.facets) || {};
+  const items = (index && index.items) || [];
+  const hasData = (key) => items.some((e) => { const v = siteGet(e, key); return Array.isArray(v) ? v.length > 0 : v != null && v !== ''; });
   const out = [];
   const seen = new Set();
-  const typeNames = Object.keys(types);
+  const typeNames = presentTypes(index).filter((t) => types[t]);
   if (typeNames.length > 1) { out.push({ key: 'type', label: 'Type', kind: 'value' }); seen.add('type'); }
-  // Add owner facet if there are multiple owners
-  const owners = new Set((index.items || []).map((it) => it.ownerUsername).filter(Boolean));
-  if (owners.size > 1) { out.push({ key: 'owner', label: 'Owner', kind: 'value' }); seen.add('owner'); }
-  // Add philly facet (hidden, used by Philly Sports toggle button in URL state)
-  const hasPhilly = (index.items || []).some((it) => it.philly);
-  if (hasPhilly) { out.push({ key: 'philly', label: 'Philly Sports', kind: 'value', hidden: true }); seen.add('philly'); }
+  // Owner: listed in the sidebar if there are multiple owners; "My Cards" uses it with one owner, too
+  const owners = new Set(items.map((it) => it.ownerUsername).filter(Boolean));
+  out.push({ key: 'owner', label: 'Owner', kind: 'value', hidden: owners.size < 2 }); seen.add('owner');
+  out.push({ key: PHILLY_KEY, label: 'Philly Sports', kind: 'value', hidden: true }); seen.add(PHILLY_KEY); // the switch above the list
+  // always known, so that the menu entry works; listed in the sidebar once a card is offered
+  out.push({ key: LISTING_KEY, label: 'For sale / trade', kind: 'value', hidden: !items.some((it) => it.ls && it.ls !== 'showcase') }); seen.add(LISTING_KEY);
+  out.push({ key: ASK_KEY, label: 'Asking price', kind: 'range', hidden: !hasData(ASK_KEY) }); seen.add(ASK_KEY);
   const all = typeNames.length ? typeNames.flatMap((t) => types[t].facets || []) : DEFAULT_FACETS;
   for (const f of all) {
     if (!f || seen.has(f.key)) continue;
     seen.add(f.key);
-    if (f.key === VALUE_KEY && (!opts.valuesShown || !Array.isArray(data.value) || !data.value.length)) continue;
-    if (f.key !== VALUE_KEY && Array.isArray(data[f.key]) && data[f.key].length === 0) continue;
-    if (f.key === GS_KEY && !(Array.isArray(data[f.key]) && data[f.key].length)) continue; // older index: no gs data
+    if (f.key === VALUE_KEY && (!opts.valuesShown || !hasData(VALUE_KEY))) continue;
+    if (f.key !== VALUE_KEY && !hasData(f.key)) continue;
     out.push({ key: f.key, label: f.label || titleCase(f.key), kind: f.kind || 'value' });
     if (f.key === VALUE_KEY && !seen.has(VALUED_KEY)) { seen.add(VALUED_KEY); out.push({ ...VALUED_FACET }); }
     if (f.key === 'grader' && !seen.has(COND_KEY)) { seen.add(COND_KEY); out.push({ ...COND_FACET }); }
@@ -112,7 +141,7 @@ export function facetDefs(index) {
  * "sport" (the sport row owns it). Each gets UI hints: collapsed (start folded), narrow (hide zero-count
  * options so e.g. Team only lists teams of the chosen sport).
  */
-const SIDEBAR_ORDER = ['type', 'owner', 'team', VALUE_KEY, 'player', 'year', 'decade', 'set', COND_KEY, GS_KEY, 'grader', 'grade', POP_KEY, TREND_KEY, 'flags'];
+const SIDEBAR_ORDER = [LISTING_KEY, ASK_KEY, 'type', 'owner', 'team', VALUE_KEY, 'player', 'year', 'decade', 'set', COND_KEY, GS_KEY, 'grader', 'grade', POP_KEY, TREND_KEY, 'flags'];
 const SIDEBAR_COLLAPSED = new Set(['player', 'decade', 'set', 'grader', 'grade', POP_KEY, TREND_KEY]);
 const SIDEBAR_NARROW = new Set(['team', 'player', 'set', 'owner']);
 const SIDEBAR_LABELS = { [VALUE_KEY]: 'Value', flags: 'Features', [COND_KEY]: 'Graded / Raw', [GS_KEY]: 'Grading', owner: 'Owner' };
@@ -136,14 +165,15 @@ export function sortOptions(index) {
   const opts = siteOptions(index);
   const types = (index && index.types) || {};
   const keys = [];
-  for (const t of Object.values(types)) for (const k of t.sorts || []) if (!keys.includes(k)) keys.push(k);
+  for (const t of presentTypes(index).map((k) => types[k]).filter(Boolean)) for (const k of t.sorts || []) if (!keys.includes(k)) keys.push(k);
   if (!keys.length) keys.push('value', 'year', 'player', 'set', 'addedAt', 'grade');
   if (opts.valuesShown && hasIndexKey(index, POP_KEY) && !keys.includes('popularity')) keys.push('popularity');
+  if (hasIndexKey(index, ASK_KEY)) keys.push(ASK_KEY);
   return keys
     .filter((k) => SORTS[k] && (k !== VALUE_KEY || opts.valuesShown))
     .map((k) => ({ key: k, label: SORT_LABELS[k] || SORTS[k].label, dir: SORTS[k].dir }));
 }
-const SORT_LABELS = { value: 'Value', addedAt: 'Newest added', year: 'Year', player: 'Player', set: 'Set', grade: 'Grade', popularity: 'Most popular' };
+const SORT_LABELS = { value: 'Value', addedAt: 'Newest added', year: 'Year', player: 'Player', set: 'Set', grade: 'Grade', popularity: 'Most popular', ask: 'Asking price' };
 
 /** Labels for facet values that need more than the facet-list defaults. */
 export function facetLabels(key, index) {
@@ -158,6 +188,7 @@ export function facetLabels(key, index) {
   if (key === POP_KEY) return (v) => POP_LABELS[v] || titleCase(v);
   if (key === TREND_KEY) return (v) => TREND_LABELS[v] || titleCase(v);
   if (key === 'sport') return (v) => sportName(v);
+  if (key === LISTING_KEY) return (v) => LISTING_LABELS[v] || titleCase(v);
   return null;
 }
 
@@ -190,9 +221,21 @@ export function rangeFromBuckets(selected) {
 
 // ------------------------------------------------------------------ gallery state
 
-/** The sort actually applied: "value" falls back to recently added when values are hidden. */
+/**
+ * Is the list limited to Philly Sports? That is how it starts. Not when "All Items" is chosen, not in "My Cards" (unless asked
+ * for: members see everything they own there), and not when no card is marked as Philly.
+ */
+export function phillyOnly(state, index) {
+  const chosen = (state.sel && state.sel[PHILLY_KEY]) || [];
+  if (!chosen.includes('yes') && (chosen.length || isOwnView(index, state))) return false;
+  return ((index && index.items) || []).some((e) => e.philly);
+}
+
+/** What is actually applied: the Philly Sports start, and "value" sorting falls back to recently added when values are hidden. */
 export function effectiveState(state, index) {
   const s = normalizeState(state);
+  if (phillyOnly(s, index)) s.sel = { ...s.sel, [PHILLY_KEY]: ['yes'] };
+  else if (s.sel[PHILLY_KEY]) { s.sel = { ...s.sel }; delete s.sel[PHILLY_KEY]; }
   if (!siteOptions(index).valuesShown && s.sort === VALUE_KEY) return { ...s, sort: 'addedAt', dir: SORTS.addedAt.dir };
   return s;
 }
@@ -213,6 +256,18 @@ export function serializeState(state, index) {
   return stateToQuery(state, { facets: facetDefs(index) });
 }
 
+/** Is this the member's own list ("My Cards")? index.own is there for its owner only. */
+export function isOwnView(index, state) {
+  const names = [...((index && index.own) || []), ...((index && index.items) || []).filter((e) => e.rs)].map((e) => e.ownerUsername);
+  return ((state.sel && state.sel.owner) || []).some((name) => names.includes(name));
+}
+
+/** The public cards, and in "My Cards" also the own ones that are not public. */
+const visibleItems = (index, state) => {
+  const items = (index && index.items) || [];
+  return index && index.own && index.own.length && isOwnView(index, state) ? [...items, ...index.own] : items;
+};
+
 /**
  * Everything the gallery renders, for a hash query.
  * @returns {{state, applied, items, count, total, counts, bounds, buckets, filtered:boolean}}
@@ -221,7 +276,7 @@ export function galleryModel(index, q) {
   const facets = facetDefs(index);
   const state = parseState(q, index);
   const applied = effectiveState(state, index);
-  const all = (index && index.items) || [];
+  const all = visibleItems(index, applied);
   // Search is ANDed with everything and never skipped by the disjunctive facet counts, so the
   // filter can run on the search hits only (one normalisation pass instead of one per facet).
   const items = searchHits(index, all, applied.q);
@@ -232,21 +287,20 @@ export function galleryModel(index, q) {
   const hasValue = facets.some((f) => f.key === VALUE_KEY);
   const others = hasValue ? withoutValueFilters(rest) : rest;
   const buckets = hasValue ? bucketCounts(items, others, { facets, get: siteGet }) : null;
-  const unvalued = hasValue ? applyFilters(items, others, { facets, get: siteGet }).filter((e) => !isValued(e)).length : 0;
+  const unvalued = hasValue ? applyFilters(items, others, { facets, get: siteGet }).filter((e) => !isValued(e) && !isGone(e)).length : 0;
   return {
     state,
     applied: { ...r.state, q: applied.q },
     items: r.items,
     count: r.count,
     total: all.length,
+    reach: applied.sel[PHILLY_KEY] ? all.filter((e) => e.philly).length : all.length, // what "All" in the sport row stands for
     counts: r.counts,
     bounds: r.bounds,
     buckets,
     unvalued,
     // Don't count philly filter alone as "filtered" (it's the default view)
-    filtered: Boolean(state.q) ||
-      Object.keys(state.sel).filter(k => k !== 'philly').length > 0 ||
-      Object.keys(state.range).length > 0,
+    filtered: Boolean(state.q) || Object.keys(state.sel).some((k) => k !== PHILLY_KEY) || Object.keys(state.range).length > 0,
   };
 }
 
@@ -264,13 +318,13 @@ export function valueSelection(state) {
   return bucketsInRange(s.range[VALUE_KEY]).map(String);
 }
 
-const searchMemo = new WeakMap(); // index -> {q, hits}
+const searchMemo = new WeakMap(); // index -> {q, n, hits}
 function searchHits(index, items, q) {
   if (!q) return items;
   const memo = index && typeof index === 'object' ? searchMemo.get(index) : null;
-  if (memo && memo.q === q) return memo.hits;
+  if (memo && memo.q === q && memo.n === items.length) return memo.hits;
   const hits = applyFilters(items, { q });
-  if (index && typeof index === 'object') searchMemo.set(index, { q, hits });
+  if (index && typeof index === 'object') searchMemo.set(index, { q, n: items.length, hits });
   return hits;
 }
 
@@ -278,7 +332,7 @@ function searchHits(index, items, q) {
 export function activeFilterCount(state) {
   const s = normalizeState(state);
   // Exclude philly from count - it's controlled by the prominent toggle
-  return Object.entries(s.sel).reduce((n, [k, v]) => n + (k === 'philly' ? 0 : v.length), 0) + Object.keys(s.range).length;
+  return Object.entries(s.sel).reduce((n, [k, v]) => n + (k === PHILLY_KEY ? 0 : v.length), 0) + Object.keys(s.range).length;
 }
 
 /** Removable chips for the active filters: [{key, value?, label}]. */
@@ -291,7 +345,7 @@ export function activeChips(state, index) {
   if (s.q) chips.push({ key: 'q', label: `"${s.q}"` });
   for (const [k, vals] of Object.entries(s.sel)) {
     // Skip philly filter - it's controlled by the prominent toggle, not shown as a chip
-    if (k === 'philly') continue;
+    if (k === PHILLY_KEY) continue;
     const lf = facetLabels(k, index);
     for (const v of vals) {
       let text = v;
@@ -305,7 +359,7 @@ export function activeChips(state, index) {
   for (const [k, [lo, hi]] of Object.entries(s.range)) {
     // bucket upper bounds are stored as next − 0.01 (e.g. 249.99): show them as whole amounts ("$100–$249")
     // (under $10 cents stay: "$0–$9.99"; "$0.50+" for a decimal minimum)
-    const f = (x) => (k === VALUE_KEY ? money(x >= 10 && Math.round(x * 100) % 100 === 99 ? Math.floor(x) : x, cur, { zero: true }) : k === 'grade' ? gradeNumber(x) : String(x));
+    const f = (x) => (k === VALUE_KEY ? money(x >= 10 && Math.round(x * 100) % 100 === 99 ? Math.floor(x) : x, cur, { zero: true }) : k === ASK_KEY ? money(x, 'USD', { cents: true, zero: true }) : k === 'grade' ? gradeNumber(x) : String(x));
     const text = lo != null && hi != null ? (lo === hi ? f(lo) : `${f(lo)}–${f(hi)}`) : lo != null ? `${f(lo)}+` : `up to ${f(hi)}`;
     chips.push({ key: k, label: `${labelOf(k)}: ${text}` });
   }
@@ -352,8 +406,10 @@ export function itemHref(id, q) {
   const qs = typeof q === 'string' ? q.replace(/^[?#]/, '') : q ? q.toString() : '';
   return `#/c/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`;
 }
-export function galleryHref(q) {
-  const qs = typeof q === 'string' ? q.replace(/^[?#]/, '') : q ? q.toString() : '';
+/** @param {boolean} [all] the whole collection, not only Philly Sports */
+export function galleryHref(q, all = false) {
+  const text = typeof q === 'string' ? q.replace(/^[?#]/, '') : q ? q.toString() : '';
+  const qs = all ? everything(text) : text;
   return `#/${qs ? `?${qs}` : ''}`;
 }
 
@@ -419,7 +475,7 @@ function genericText(v) {
 export function attributeRows(item) {
   const a = (item && item.attributes) || {};
   const rows = [];
-  if (item && item.type === 'sports-card') {
+  if (item && isCardType(item.type)) {
     for (const [path, label, fmt, show] of SPORTS_CARD_FIELDS) {
       const v = get(a, path);
       if (show ? !show(v) : blank(v)) continue;
@@ -545,9 +601,10 @@ export function cardSections(item, index) {
 
 // ------------------------------------------------------------------ stats
 
+/** Copies by the value of `key`. */
 function countBy(items, key) {
   const out = {};
-  for (const e of items) if (e && e[key] != null && e[key] !== '') out[e[key]] = (out[e[key]] || 0) + 1;
+  for (const e of items) if (e && e[key] != null && e[key] !== '') out[e[key]] = (out[e[key]] || 0) + copies(e);
   return out;
 }
 
@@ -557,10 +614,11 @@ export function statsModel(index) {
   const st = (index && index.stats) || {};
   const items = (index && index.items) || [];
   const byId = new Map(items.map((e) => [e.id, e]));
-  const count = st.count ?? items.length;
+  const held = items.filter((e) => !isGone(e)); // as the server counts
+  const count = st.count ?? held.length;
   const raw = (st.byGrader && st.byGrader.raw) || 0;
   const graded = Object.entries(st.byGrader || {}).reduce((n, [k, v]) => n + (k === 'raw' ? 0 : v), 0);
-  const flagCount = (f) => items.filter((e) => (e.f || []).includes(f)).length;
+  const flagCount = (f) => held.filter((e) => (e.f || []).includes(f)).reduce((n, e) => n + copies(e), 0);
   const decades = Object.entries(st.byDecade || {}).sort(([a], [b]) => a.localeCompare(b)).map(([label, value]) => ({ label, value }));
   const graders = Object.entries(st.byGrader || {}).map(([k, v]) => ({ label: k === 'raw' ? 'Raw (ungraded)' : k, value: v, key: k }));
   return {
@@ -578,11 +636,11 @@ export function statsModel(index) {
     byType: st.byType || {},
     top: opts.valuesShown ? (st.top || []).map((id) => byId.get(id)).filter(Boolean) : [],
     recent: (st.recent || []).map((id) => byId.get(id)).filter(Boolean).slice(0, 12),
-    grading: countBy(items, 'gs'),
-    candidates: items.filter((e) => e.gs === 'should-grade').length,
-    popularity: opts.valuesShown ? countBy(items, 'pop') : {},
-    trend: opts.valuesShown ? countBy(items, 'tr') : {},
-    years: items.reduce((r, e) => (typeof e.year === 'number' ? [Math.min(r[0] ?? e.year, e.year), Math.max(r[1] ?? e.year, e.year)] : r), [null, null]),
+    grading: countBy(held, 'gs'),
+    candidates: countBy(held, 'gs')['should-grade'] || 0,
+    popularity: opts.valuesShown && hasIndexKey(index, POP_KEY) ? countBy(held, POP_KEY) : {},
+    trend: opts.valuesShown && hasIndexKey(index, TREND_KEY) ? countBy(held, TREND_KEY) : {},
+    years: held.reduce((r, e) => (typeof e.year === 'number' ? [Math.min(r[0] ?? e.year, e.year), Math.max(r[1] ?? e.year, e.year)] : r), [null, null]),
   };
 }
 
@@ -598,26 +656,33 @@ export function selectSport(state, value) {
 
 const single = (s, k) => (s.sel[k] && s.sel[k].length === 1 ? s.sel[k][0] : null);
 
+/** True for the "For sale / trade" view: exactly these two statuses are chosen. */
+export function isOfferedView(q) {
+  const chosen = new URLSearchParams(q || '').getAll(LISTING_KEY).sort().join();
+  return chosen === 'for-sale,for-trade';
+}
+
 /**
  * Heading and breadcrumb for the listing: {title, crumbs:[{label, href|null}]} (last crumb = current page).
  * "All cards" › sport › team (only when exactly one is chosen); search adds “q”.
  */
 export function listingHeading(state, index) {
   const s = normalizeState(state);
-  const typeNames = Object.keys((index && index.types) || {});
-  const noun = typeNames.length === 1 && typeNames[0] === 'sports-card' ? 'cards' : 'items';
+  const noun = presentTypes(index).every(isCardType) ? 'cards' : 'items';
   const sport = single(s, 'sport');
   const team = single(s, 'team');
   const player = single(s, 'player');
-  const isPhillyOnly = (s.sel.philly || []).includes('yes');
-  const crumbs = [{ label: 'Collection', href: galleryHref('') }];
-  if (sport) crumbs.push({ label: sportName(sport), href: galleryHref(`sport=${encodeURIComponent(sport)}`) });
-  if (team) crumbs.push({ label: team, href: galleryHref(`${sport ? `sport=${encodeURIComponent(sport)}&` : ''}team=${encodeURIComponent(team)}`) });
+  const isPhillyOnly = phillyOnly(s, index);
+  const all = (s.sel[PHILLY_KEY] || []).includes('all'); // the links keep the choice of the switch
+  const crumbs = [{ label: 'Collection', href: galleryHref('', all) }];
+  if (sport) crumbs.push({ label: sportName(sport), href: galleryHref(`sport=${encodeURIComponent(sport)}`, all) });
+  if (team) crumbs.push({ label: team, href: galleryHref(`${sport ? `sport=${encodeURIComponent(sport)}&` : ''}team=${encodeURIComponent(team)}`, all) });
   let title;
   if (s.q) title = `Results for "${s.q}"`;
   else if (player && Object.keys(s.sel).filter(k => k !== 'philly').length <= 1) title = player;
   else if (team) title = team;
   else if (sport) title = `${sportName(sport)} ${noun}`;
+  else if ((s.sel[LISTING_KEY] || []).slice().sort().join() === 'for-sale,for-trade') title = 'For sale / trade';
   else if (isPhillyOnly) title = 'Philly Sports Collection';
   else title = `All ${noun}`;
   if (s.q) crumbs.push({ label: `"${s.q}"`, href: null });
@@ -680,7 +745,7 @@ export function collectionValue(index) {
   const lo = totalMoney(t.low, currency); const hi = totalMoney(t.high, currency);
   const asOf = opts.generatedAt ? String(opts.generatedAt).slice(0, 10) : null;
   return {
-    label: 'Total collection value',
+    label: 'Estimated collection value',
     amount: totalMoney(t.mid, currency),
     mid: t.mid, low: t.low ?? null, high: t.high ?? null, currency,
     range: lo && hi && lo !== hi ? `Range ${lo} – ${hi}` : '',
@@ -693,28 +758,29 @@ export function collectionValue(index) {
 }
 
 /**
- * Value of the cards currently listed (filtered selection): sum of the index `v` (valuation mid). Only with
+ * Value of the cards currently listed (filtered selection): sum of the index `v` (valuation mid of one copy) times the copies, without sold cards. Only with
  * site.showValues "all" (per-card values are not published otherwise). null when nothing listed is valued.
  * {count, valued, total, amount, text: "Value of these 4 cards: $12.34" (+ " (3 of 4 valued)" when some are not valued)}
  */
 export function selectionValue(items, index) {
   const opts = siteOptions(index);
   if (!opts.valuesShown || !Array.isArray(items)) return null;
+  const held = items.filter((e) => !isGone(e));
   let total = 0; let valued = 0; let currency = null;
-  for (const e of items) if (typeof e.v === 'number' && e.v > 0) { total += e.v; valued++; currency = currency || e.cur; }
+  for (const e of held) if (typeof e.v === 'number' && e.v > 0) { total += e.v * copies(e); valued += copies(e); currency = currency || e.cur; }
   if (!valued) return null;
   total = Math.round(total * 100) / 100;
   const amount = totalMoney(total, currency || opts.currency);
-  const n = items.length;
+  const n = held.reduce((sum, e) => sum + copies(e), 0);
   // a partly valued selection says how many cards the sum covers (unvalued cards add nothing, never "$0")
   const part = valued < n ? ` (${number(valued)} of ${number(n)} valued)` : '';
-  return { count: n, valued, total, amount, text: `Value of ${n === 1 ? 'this card' : `these ${number(n)} cards`}: ${amount}${part}` };
+  return { count: n, valued, total, amount, text: `Estimated value of ${n === 1 ? 'this card' : `these ${number(n)} cards`}: ${amount}${part}` };
 }
 
 /** Breadcrumb for an item page: Collection › sport › title (sport links into the filtered gallery). */
 export function itemCrumbs(entry) {
   const crumbs = [{ label: 'Collection', href: galleryHref('') }];
-  if (entry && entry.sport) crumbs.push({ label: sportName(entry.sport), href: galleryHref(`sport=${encodeURIComponent(entry.sport)}`) });
+  if (entry && entry.sport) crumbs.push({ label: sportName(entry.sport), href: galleryHref(`sport=${encodeURIComponent(entry.sport)}`, !entry.philly) });
   crumbs.push({ label: (entry && entry.t) || 'Card', href: null });
   return crumbs;
 }

@@ -1,0 +1,4 @@
+# Trading Cards: old static copies that are not deployed. They would be served before the pages and data made from the database,
+# so a card that is hidden or changed would stay visible there. cards/img/ follows after the picture migration.
+/cards/c/
+/cards/data/
