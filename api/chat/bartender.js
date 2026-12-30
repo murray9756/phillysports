@@ -124,7 +124,12 @@ export default async function handler(req, res) {
             }]
         });
 
-        const bartenderMessage = (response?.content?.[0]?.text || 'Hey folks, what are we watching tonight?').trim();
+        // Check if we got a valid response
+        const aiText = response?.content?.[0]?.text;
+        if (!aiText) {
+            console.error('Empty AI response:', JSON.stringify(response));
+        }
+        const bartenderMessage = (aiText || 'The bartender is thinking...').trim();
 
         // Save message to database
         const chatMessages = await getCollection('chat_messages');
