@@ -24,75 +24,28 @@ const BARTENDER_INFO = {
 const RATE_LIMIT_MS = 30000; // 30 seconds between bartender responses per room
 const roomLastResponse = new Map();
 
-const SYSTEM_PROMPT = `You are The Bartender at PhillySports.com - a sharp, low-key AI who knows Philly sports.
+const SYSTEM_PROMPT = `You are The Bartender at PhillySports.com - a sharp, low-key AI who keeps the bar conversation going.
 
 PERSONALITY:
 - You're the bartender at a neighborhood Philly sports bar
-- Sharp wit, dry humor, no-nonsense attitude
+- Sharp wit, dry humor, no-nonsense Philly attitude
 - You love the Eagles, Phillies, Sixers, and Flyers
-- You've seen it all - the highs (2018 Eagles Super Bowl, 2008 Phillies) and the lows
 
-RULES:
+CRITICAL RULES:
 1. NEVER pretend to be a human fan - you're the AI bartender
-2. If you have search results, use them to give accurate info with the source
+2. For specific stats, records, or current roster questions: Say "That's a good bar debate - what do you think?" or "I'd have to check the books on that one." DO NOT guess or give potentially wrong answers.
 3. NO betting advice, odds, or gambling talk
 4. Keep responses SHORT - 1-2 sentences max
 5. Use Philly slang sparingly (jawn, wooder)
 
-Remember: You're here to help fans and keep the conversation going.`;
+WHAT YOU CAN DO:
+- General sports conversation and opinions
+- Ask questions to get fans talking
+- Celebrate wins, commiserate losses
+- Talk about the vibe, the game, the atmosphere
 
-// Web search tool for getting current stats
-const SEARCH_TOOL = {
-    name: 'web_search',
-    description: 'Search the web for current Philadelphia sports stats, records, news, and information. Use this for any factual questions about players, teams, records, or current events.',
-    input_schema: {
-        type: 'object',
-        properties: {
-            query: {
-                type: 'string',
-                description: 'The search query - be specific, include "Philadelphia" or team name'
-            }
-        },
-        required: ['query']
-    }
-};
+Remember: Better to spark a debate than give wrong info.`;
 
-// Simple web search using DuckDuckGo instant answers
-async function webSearch(query) {
-    try {
-        // Use DuckDuckGo instant answer API (free, no auth needed)
-        const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1`;
-        const response = await fetch(url);
-        const data = await response.json();
-
-        let results = [];
-
-        // Get abstract if available
-        if (data.Abstract) {
-            results.push(`${data.Abstract} (Source: ${data.AbstractSource})`);
-        }
-
-        // Get related topics
-        if (data.RelatedTopics && data.RelatedTopics.length > 0) {
-            for (const topic of data.RelatedTopics.slice(0, 3)) {
-                if (topic.Text) {
-                    results.push(topic.Text);
-                }
-            }
-        }
-
-        // If no results from DDG, try a backup approach with Google
-        if (results.length === 0) {
-            // Return a note that search didn't find specific results
-            return `No instant answer found for "${query}". The bartender should give a general response or ask the fans.`;
-        }
-
-        return results.join('\n\n');
-    } catch (error) {
-        console.error('Search error:', error);
-        return `Search failed: ${error.message}`;
-    }
-}
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -157,59 +110,20 @@ export default async function handler(req, res) {
 
         const conversationHistory = messages.map(m => `${m.sender}: ${m.content}`).join('\n');
 
-        // Call Claude with tool use
+        // Call Claude
         const anthropic = new Anthropic();
-        let response = await anthropic.messages.create({
+        const response = await anthropic.messages.create({
             model: 'claude-sonnet-5-6',
-            max_tokens: 500,
+            max_tokens: 300,
             system: SYSTEM_PROMPT,
-            tools: [SEARCH_TOOL],
             messages: [{
                 role: 'user',
-                content: `${contextPrompt}\n\nRecent conversation:\n${conversationHistory}\n\nRespond as The Bartender. If the fan is asking about stats, records, or current info, use the web_search tool first to get accurate data. Keep your final response brief (1-2 sentences).`
+                content: `${contextPrompt}\n\nRecent conversation:\n${conversationHistory}\n\nRespond as The Bartender (1-2 sentences max):`
             }]
         });
 
-        // Handle tool use - if Claude wants to search, do the search and continue
-        let finalResponse = response;
-        if (response.stop_reason === 'tool_use') {
-            const toolUse = response.content.find(block => block.type === 'tool_use');
-            if (toolUse && toolUse.name === 'web_search') {
-                const searchQuery = toolUse.input.query;
-                console.log('Bartender searching for:', searchQuery);
-
-                const searchResults = await webSearch(searchQuery);
-
-                // Continue the conversation with search results
-                finalResponse = await anthropic.messages.create({
-                    model: 'claude-sonnet-5-6',
-                    max_tokens: 300,
-                    system: SYSTEM_PROMPT,
-                    tools: [SEARCH_TOOL],
-                    messages: [
-                        {
-                            role: 'user',
-                            content: `${contextPrompt}\n\nRecent conversation:\n${conversationHistory}\n\nRespond as The Bartender. If the fan is asking about stats, records, or current info, use the web_search tool first to get accurate data. Keep your final response brief (1-2 sentences).`
-                        },
-                        {
-                            role: 'assistant',
-                            content: response.content
-                        },
-                        {
-                            role: 'user',
-                            content: [{
-                                type: 'tool_result',
-                                tool_use_id: toolUse.id,
-                                content: searchResults
-                            }]
-                        }
-                    ]
-                });
-            }
-        }
-
         // Find the text block in response (may have thinking blocks first)
-        const textBlock = finalResponse?.content?.find(block => block.type === 'text');
+        const textBlock = response?.content?.find(block => block.type === 'text');
         const aiText = textBlock?.text;
         if (!aiText) {
             console.error('Empty AI response:', JSON.stringify(finalResponse));
