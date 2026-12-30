@@ -61,6 +61,11 @@ export default async function handler(req, res) {
         });
     } catch (error) {
         console.error('Login error:', error);
-        res.status(500).json({ error: 'Login failed', debug: error.message });
+        res.status(500).json({
+            error: 'Login failed',
+            debug: error.message,
+            errorName: error.name,
+            stack: error.stack?.split('\n').slice(0, 3).join(' | ')
+        });
     }
 }
