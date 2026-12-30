@@ -197,8 +197,8 @@ export default async function handler(req, res) {
         });
 
     } catch (error) {
-        console.error('Bartender error:', error);
-        return res.status(500).json({ error: 'Bartender is taking a break' });
+        console.error('Bartender error:', error.message, error.stack);
+        return res.status(500).json({ error: 'Bartender is taking a break', debug: error.message });
     }
 }
 
