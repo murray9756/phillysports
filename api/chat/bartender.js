@@ -115,7 +115,7 @@ export default async function handler(req, res) {
         // Call Claude
         const anthropic = new Anthropic();
         const response = await anthropic.messages.create({
-            model: 'claude-sonnet-5-5',
+            model: 'claude-3-opus-20240229',
             max_tokens: 150,
             system: SYSTEM_PROMPT,
             messages: [{
