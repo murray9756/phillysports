@@ -64,7 +64,8 @@ export default async function handler(req, res) {
             error: 'Login failed',
             debug: error.message,
             errorName: error.name,
-            stack: error.stack?.split('\n').slice(0, 3).join(' | ')
+            stack: error.stack?.split('\n').slice(0, 3).join(' | '),
+            version: 'v3-debug'
         });
     }
 }
