@@ -17,23 +17,11 @@ export default async function handler(req, res) {
             return res.status(405).json({ error: 'Method not allowed' });
         }
 
-        // Parse body first, before rate limiting
-        let body;
-        try {
-            body = req.body;
-        } catch (bodyError) {
-            console.error('Body getter failed:', bodyError.message);
-            body = {};
-        }
+        // Rate limit: 10 attempts per 15 minutes
+        const allowed = await rateLimit(req, res, 'auth');
+        if (!allowed) return;
 
-        if (typeof body === 'string') {
-            body = JSON.parse(body);
-        }
-        const { email, password } = body || {};
-
-        // TEMP: Skip rate limiting for debugging
-        // const allowed = await rateLimit(req, res, 'auth');
-        // if (!allowed) return;
+        const { email, password } = req.body;
 
         const validation = validateLogin({ email, password });
         if (!validation.isValid) {
@@ -73,12 +61,6 @@ export default async function handler(req, res) {
         });
     } catch (error) {
         console.error('Login error:', error);
-        res.status(500).json({
-            error: 'Login failed',
-            debug: error.message,
-            errorName: error.name,
-            stack: error.stack?.split('\n').slice(0, 3).join(' | '),
-            version: 'v3-debug'
-        });
+        res.status(500).json({ error: 'Login failed' });
     }
 }
