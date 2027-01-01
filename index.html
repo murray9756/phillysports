@@ -70,8 +70,8 @@ a:hover{color:#140F0C}
 <a href="/cards/" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">My Cards</a>
 <a href="/index-dynamic.html" style="padding: 12px 10px; font-size: 13px; font-weight: 500; color: #C9B8A2; text-decoration: underline; text-underline-offset: 3px">News &amp; Scores</a>
 </nav>
-<div style="display: flex; align-items: center; gap: 12px">
-<a href="/login.html" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">Sign in</a>
+<div id="authArea" style="display: flex; align-items: center; gap: 12px">
+<a href="/login.html" id="signInBtn" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">Sign in</a>
 </div>
 </header>
 
@@ -171,6 +171,28 @@ async function updateCallBooth() {
     }
 }
 updateCallBooth();
+
+// Check auth state and update header
+async function checkAuth() {
+    try {
+        const response = await fetch('/api/auth/me', { credentials: 'include' });
+        const data = await response.json();
+
+        const authArea = document.getElementById('authArea');
+        if (data.user) {
+            const firstName = (data.user.displayName || data.user.username || '').split(' ')[0];
+            authArea.innerHTML = `
+                <a href="/profile.html" style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #2A1A10; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">
+                    <span>${firstName}</span>
+                    <span style="color: #FF8A3D">DD ${(data.user.coinBalance || 0).toLocaleString()}</span>
+                </a>
+            `;
+        }
+    } catch (e) {
+        // Keep sign-in button on error
+    }
+}
+checkAuth();
 </script>
 </body>
 </html>
