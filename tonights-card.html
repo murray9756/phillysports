@@ -298,22 +298,42 @@
             color: var(--text-muted);
         }
 
-        /* Swipe hint */
-        .swipe-hint {
+        /* Navigation arrows */
+        .nav-arrows {
             position: absolute;
-            bottom: 1rem;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 0.8rem;
-            color: var(--text-muted);
+            top: 50%;
+            left: 0;
+            right: 0;
+            transform: translateY(-50%);
+            display: flex;
+            justify-content: space-between;
+            padding: 0 0.5rem;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .nav-arrow {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+            pointer-events: auto;
             display: flex;
             align-items: center;
-            gap: 0.5rem;
-            animation: bounce 2s infinite;
+            justify-content: center;
+            transition: all 0.2s;
         }
-        @keyframes bounce {
-            0%, 100% { transform: translateX(-50%) translateY(0); }
-            50% { transform: translateX(-50%) translateY(-5px); }
+        .nav-arrow:hover:not(:disabled) {
+            background: var(--accent-color);
+            color: var(--dark-bg);
+            border-color: var(--accent-color);
+        }
+        .nav-arrow:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
         }
 
         /* Locked state */
@@ -496,6 +516,10 @@
         <div class="calls-wrapper" id="callsWrapper">
             <!-- Calls will be loaded here -->
         </div>
+        <div class="nav-arrows" id="navArrows">
+            <button class="nav-arrow" id="prevBtn" onclick="goPrev()" disabled>&larr;</button>
+            <button class="nav-arrow" id="nextBtn" onclick="goNext()">&rarr;</button>
+        </div>
         <div class="locked-overlay" id="lockedOverlay">
             <div class="locked-icon">&#128274;</div>
             <div class="locked-text">Card Locked</div>
@@ -571,6 +595,7 @@
                 renderCalls();
                 updateProgress();
                 setupSwipe();
+                updateNavArrows();
 
                 if (isLocked) {
                     document.getElementById('lockedOverlay').classList.add('show');
@@ -680,17 +705,19 @@
 
             picks[callId] = pick;
 
-            // Update UI
-            const card = document.querySelector(`[data-call-id="${callId}"]`);
-            card.querySelectorAll('.pick-btn').forEach(btn => {
-                btn.classList.remove('selected');
-                if (btn.textContent.trim() === pick) {
-                    btn.classList.add('selected');
-                }
-            });
+            // Update UI - use cardEl to avoid shadowing global card
+            const cardEl = document.querySelector(`[data-call-id="${callId}"]`);
+            if (cardEl) {
+                cardEl.querySelectorAll('.pick-btn').forEach(btn => {
+                    btn.classList.remove('selected');
+                    if (btn.textContent.trim() === pick) {
+                        btn.classList.add('selected');
+                    }
+                });
+            }
 
             // Update dot
-            const callIndex = window.card.calls.findIndex(c => c.callId === callId);
+            const callIndex = card.calls.findIndex(c => c.callId === callId);
             const dot = document.querySelectorAll('.dot')[callIndex];
             if (dot) dot.classList.add('picked');
 
@@ -698,7 +725,7 @@
 
             // Auto advance after short delay
             setTimeout(() => {
-                if (currentIndex < window.card.calls.length - 1) {
+                if (currentIndex < card.calls.length - 1) {
                     goToSlide(currentIndex + 1);
                 }
             }, 300);
@@ -727,6 +754,28 @@
             document.querySelectorAll('.dot').forEach((dot, i) => {
                 dot.classList.toggle('active', i === index);
             });
+
+            // Update nav arrows
+            updateNavArrows();
+        }
+
+        function updateNavArrows() {
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            if (prevBtn) prevBtn.disabled = currentIndex === 0;
+            if (nextBtn && card) nextBtn.disabled = currentIndex >= card.calls.length - 1;
+        }
+
+        function goPrev() {
+            if (currentIndex > 0) {
+                goToSlide(currentIndex - 1);
+            }
+        }
+
+        function goNext() {
+            if (card && currentIndex < card.calls.length - 1) {
+                goToSlide(currentIndex + 1);
+            }
         }
 
         function setupSwipe() {
@@ -754,6 +803,17 @@
                 goToSlide(currentIndex - 1);
             }
         }
+
+        // Keyboard navigation for desktop
+        document.addEventListener('keydown', (e) => {
+            if (!card || !card.calls) return;
+
+            if (e.key === 'ArrowRight' && currentIndex < card.calls.length - 1) {
+                goToSlide(currentIndex + 1);
+            } else if (e.key === 'ArrowLeft' && currentIndex > 0) {
+                goToSlide(currentIndex - 1);
+            }
+        });
 
         // Submit picks
         document.getElementById('submitBtn').addEventListener('click', async () => {
