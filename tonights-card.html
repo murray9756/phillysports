@@ -901,24 +901,62 @@
         });
 
         function showTracking() {
-            // Hide submit area, show tracking message
-            document.getElementById('bottomActions').innerHTML = `
-                <div style="text-align: center; padding: 1rem;">
-                    <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">&#128274;</div>
-                    <div style="font-weight: 700; color: var(--accent-color); margin-bottom: 0.25rem;">Picks Locked In!</div>
-                    <div style="font-size: 0.9rem; color: var(--text-muted);">Check back after games for results</div>
-                </div>
+            // Hide swiper, dots, nav arrows, bottom actions
+            document.getElementById('navDots').style.display = 'none';
+            document.getElementById('navArrows').style.display = 'none';
+            document.getElementById('bottomActions').style.display = 'none';
+
+            // Build single-page tracking view
+            const container = document.getElementById('swipeContainer');
+            container.style.overflow = 'auto';
+
+            let html = `
+                <div style="padding: 1.5rem; max-width: 500px; margin: 0 auto;">
+                    <div style="text-align: center; margin-bottom: 1.5rem;">
+                        <div style="font-size: 2rem; margin-bottom: 0.5rem;">&#128274;</div>
+                        <div style="font-family: 'Bebas Neue', sans-serif; font-size: 1.75rem; color: var(--accent-color);">Picks Locked In</div>
+                        <div style="font-size: 0.9rem; color: var(--text-muted);">Check back after games for results</div>
+                    </div>
             `;
 
-            // Update all pick buttons to show locked state
-            document.querySelectorAll('.pick-btn').forEach(btn => {
-                btn.disabled = true;
+            card.calls.forEach(call => {
+                const userPick = picks[call.callId];
+                const morePercent = call.communityStats?.morePercent || 50;
+                const lessPercent = call.communityStats?.lessPercent || 50;
+                const teamClass = call.team.toLowerCase();
+
+                html += `
+                    <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                            <div>
+                                <span style="font-weight: 700;">${call.player || call.team}</span>
+                                <span style="color: var(--text-muted); font-size: 0.85rem;"> · ${call.statLabel}</span>
+                            </div>
+                            <span style="font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; color: var(--accent-color);">${call.line}</span>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                            <div style="flex: 1; padding: 0.5rem; border-radius: 8px; text-align: center; font-weight: 600; ${userPick === 'More' ? 'background: var(--accent-color); color: var(--dark-bg);' : 'background: var(--dark-bg); border: 1px solid var(--border-color); color: var(--text-muted);'}">
+                                More
+                            </div>
+                            <div style="flex: 1; padding: 0.5rem; border-radius: 8px; text-align: center; font-weight: 600; ${userPick === 'Less' ? 'background: var(--accent-color); color: var(--dark-bg);' : 'background: var(--dark-bg); border: 1px solid var(--border-color); color: var(--text-muted);'}">
+                                Less
+                            </div>
+                        </div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+                                <span>More ${morePercent}%</span>
+                                <span>Less ${lessPercent}%</span>
+                            </div>
+                            <div style="height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden;">
+                                <div style="height: 100%; width: ${morePercent}%; background: var(--accent-color);"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
             });
 
-            // Mark selected picks visually as locked
-            document.querySelectorAll('.call-card').forEach(cardEl => {
-                cardEl.classList.add('locked');
-            });
+            html += `</div>`;
+            container.innerHTML = html;
         }
 
         function showResults() {
