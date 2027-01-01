@@ -641,14 +641,19 @@
                 setupSwipe();
                 updateNavArrows();
 
-                if (isLocked) {
+                // Check if user already submitted all picks
+                const hasAllPicks = card.calls.every(call => call.userPick);
+
+                if (card.status === 'completed') {
+                    // All results are in
+                    showResults();
+                } else if (hasAllPicks) {
+                    // User already submitted - show tracking view
+                    showTracking();
+                } else if (isLocked) {
+                    // Games started but user didn't submit
                     document.getElementById('lockedOverlay').classList.add('show');
                     document.getElementById('bottomActions').style.display = 'none';
-                }
-
-                // Check if all results are in
-                if (card.status === 'completed') {
-                    showResults();
                 }
             } catch (error) {
                 console.error('Failed to load card:', error);
@@ -884,17 +889,37 @@
                     throw new Error(data.error || 'Failed to submit picks');
                 }
 
-                showToast('Picks submitted! Check back for results.', 'success');
-                submitBtn.textContent = 'Picks Submitted!';
+                showToast('Picks locked in!', 'success');
 
-                // Reload to show updated state
-                setTimeout(() => loadCard(), 1500);
+                // Show tracking view instead of reloading
+                showTracking();
             } catch (error) {
                 showToast(error.message, 'error');
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Submit Picks';
             }
         });
+
+        function showTracking() {
+            // Hide submit area, show tracking message
+            document.getElementById('bottomActions').innerHTML = `
+                <div style="text-align: center; padding: 1rem;">
+                    <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">&#128274;</div>
+                    <div style="font-weight: 700; color: var(--accent-color); margin-bottom: 0.25rem;">Picks Locked In!</div>
+                    <div style="font-size: 0.9rem; color: var(--text-muted);">Check back after games for results</div>
+                </div>
+            `;
+
+            // Update all pick buttons to show locked state
+            document.querySelectorAll('.pick-btn').forEach(btn => {
+                btn.disabled = true;
+            });
+
+            // Mark selected picks visually as locked
+            document.querySelectorAll('.call-card').forEach(cardEl => {
+                cardEl.classList.add('locked');
+            });
+        }
 
         function showResults() {
             const summary = document.getElementById('resultsSummary');
