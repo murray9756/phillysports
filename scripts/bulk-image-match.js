@@ -139,68 +139,120 @@ If you can't determine a field, use null. Be as accurate as possible with player
 
 /**
  * Use Claude Vision to detect card boundaries for cropping
+ * Uses percentage-based detection (more reliable than pixel coordinates)
+ * Returns bounding box coordinates in pixels
  */
-async function detectCardBoundaries(imagePath) {
-    const imageData = await fs.readFile(imagePath);
-
-    // Auto-rotate based on EXIF, then get dimensions
-    const rotatedBuffer = await sharp(imageData).rotate().jpeg({ quality: 85 }).toBuffer();
-    const metadata = await sharp(rotatedBuffer).metadata();
+async function detectCardBoundaries(imageBuffer) {
+    // Get dimensions after rotation
+    const rotated = sharp(imageBuffer).rotate();
+    const metadata = await rotated.metadata();
     const { width, height } = metadata;
 
-    const base64 = rotatedBuffer.toString('base64');
+    // Create a smaller version for AI analysis (faster, cheaper)
+    const analysisBuffer = await rotated.resize(800, 800, { fit: 'inside' }).jpeg({ quality: 75 }).toBuffer();
+    const base64 = analysisBuffer.toString('base64');
 
     const response = await anthropic.messages.create({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 300,
+        model: 'claude-sonnet-5-6',
+        max_tokens: 150,
         messages: [{
             role: 'user',
             content: [
                 {
                     type: 'image',
-                    source: {
-                        type: 'base64',
-                        media_type: 'image/jpeg',
-                        data: base64
-                    }
+                    source: { type: 'base64', media_type: 'image/jpeg', data: base64 }
                 },
                 {
                     type: 'text',
-                    text: `Image is ${width}x${height} pixels. Find the card/slab holder edges. Return ONLY JSON, no explanation: {"left":X,"top":Y,"right":X,"bottom":Y}`
+                    text: `Look at this photo of a trading card. Estimate what PERCENTAGE of the image should be trimmed from each side to crop tightly to the card/slab edges (not the photo edges).
+
+Return ONLY a JSON object with percentages 0-50:
+{"trimLeft":5,"trimTop":10,"trimRight":5,"trimBottom":8}
+
+If the card already fills most of the frame (less than 5% trim needed on all sides), return:
+{"trimLeft":0,"trimTop":0,"trimRight":0,"trimBottom":0}`
                 }
             ]
         }]
     });
 
     const textBlock = response.content.find(c => c.type === 'text');
-    if (!textBlock || !textBlock.text) {
-        return null;
-    }
+    if (!textBlock?.text) return null;
+
     const jsonMatch = textBlock.text.match(/\{[^}]+\}/);
-    if (!jsonMatch) {
-        return null;
-    }
+    if (!jsonMatch) return null;
+
     try {
-        const bounds = JSON.parse(jsonMatch[0]);
-        // Validate bounds
-        if (bounds.left >= 0 && bounds.top >= 0 &&
-            bounds.right > bounds.left && bounds.bottom > bounds.top &&
-            bounds.right <= width && bounds.bottom <= height) {
+        const t = JSON.parse(jsonMatch[0]);
+
+        // Validate percentages are reasonable (0-50%)
+        const vals = [t.trimLeft, t.trimTop, t.trimRight, t.trimBottom];
+        if (vals.some(v => typeof v !== 'number' || v < 0 || v > 50)) return null;
+
+        // Skip if minimal trim needed
+        if (vals.every(v => v < 3)) return null;
+
+        // Convert percentages to pixel coordinates
+        const padding = 5; // Small padding to avoid cutting card
+        const bounds = {
+            left: Math.max(0, Math.round(width * t.trimLeft / 100) - padding),
+            top: Math.max(0, Math.round(height * t.trimTop / 100) - padding),
+            right: Math.min(width, width - Math.round(width * t.trimRight / 100) + padding),
+            bottom: Math.min(height, height - Math.round(height * t.trimBottom / 100) + padding)
+        };
+
+        // Validate the resulting crop area makes sense
+        const cropW = bounds.right - bounds.left;
+        const cropH = bounds.bottom - bounds.top;
+        if (cropW >= 200 && cropH >= 200 && cropW < width * 0.98 && cropH < height * 0.98) {
             return { ...bounds, imageWidth: width, imageHeight: height };
         }
     } catch (e) {
-        console.log(`    Warning: Could not parse crop bounds`);
+        // Parse error, return null
     }
     return null;
 }
 
 /**
- * Check the photo, remove hidden data (place, device), rotate it upright, create the high-quality renditions and
- * upload them to Vercel Blob: the steps of the upload on the site, with the sizes and quality set above
+ * Crop and process image with detected boundaries
  */
-async function storeCardImage(imagePath, cardId, side) {
+async function cropAndProcessImage(imageBuffer, bounds) {
+    const cropped = await sharp(imageBuffer)
+        .rotate() // Auto-rotate first
+        .extract({
+            left: bounds.left,
+            top: bounds.top,
+            width: bounds.right - bounds.left,
+            height: bounds.bottom - bounds.top
+        })
+        .toBuffer();
+    return cropped;
+}
+
+/**
+ * Check the photo, detect card boundaries, crop, rotate upright, create high-quality renditions and
+ * upload them to Vercel Blob
+ */
+async function storeCardImage(imagePath, cardId, side, skipCrop = false) {
     const sizes = side.startsWith('angle') ? { lg: RENDITION_SIZES.md } : RENDITION_SIZES;
-    return storeSide(cardId, side, await fs.readFile(imagePath), { maxBytes: 40 * 1024 * 1024, minSide: 1 },
+    let imageBuffer = await fs.readFile(imagePath);
+
+    // Detect and crop to card boundaries (unless skipped)
+    if (!skipCrop) {
+        try {
+            const bounds = await detectCardBoundaries(imageBuffer);
+            if (bounds) {
+                console.log(`    Cropping to card: ${bounds.right - bounds.left}x${bounds.bottom - bounds.top}px`);
+                imageBuffer = await cropAndProcessImage(imageBuffer, bounds);
+            } else {
+                console.log(`    No crop needed (card fills frame)`);
+            }
+        } catch (err) {
+            console.log(`    Crop detection failed, using full image: ${err.message}`);
+        }
+    }
+
+    return storeSide(cardId, side, imageBuffer, { maxBytes: 40 * 1024 * 1024, minSide: 1 },
         { sizes, quality: WEBP_QUALITY, sharpen: { sigma: 0.5 } });
 }
 

@@ -10,6 +10,8 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Modal,
+  FlatList,
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +28,9 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [neighborhood, setNeighborhood] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showNeighborhoodPicker, setShowNeighborhoodPicker] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{
     username?: string;
@@ -34,6 +38,19 @@ export default function RegisterScreen() {
     password?: string;
     confirmPassword?: string;
   }>({});
+
+  const NEIGHBORHOODS = [
+    { value: 'center city', label: 'Center City' },
+    { value: 'south philly', label: 'South Philly' },
+    { value: 'northeast', label: 'Northeast' },
+    { value: 'south jersey', label: 'South Jersey' },
+    { value: 'jersey shore', label: 'Jersey Shore' },
+    { value: 'pa west suburbs', label: 'PA West Suburbs' },
+    { value: 'bucks county', label: 'Bucks County' },
+    { value: 'delco', label: 'Delco' },
+    { value: 'delaware', label: 'Delaware' },
+    { value: 'other', label: 'Other' },
+  ];
 
   const validate = () => {
     const newErrors: typeof errors = {};
@@ -73,10 +90,10 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      await register(username.trim(), email.trim().toLowerCase(), password);
+      await register(username.trim(), email.trim().toLowerCase(), password, neighborhood || undefined);
       Alert.alert(
         'Account Created!',
-        'Welcome to PhillySports! You earned 100 Diehard Dollars as a signup bonus.',
+        'Welcome to PhillySports!',
         [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
       );
     } catch (error: any) {
@@ -232,13 +249,73 @@ export default function RegisterScreen() {
             )}
           </View>
 
-          {/* Bonus Note */}
-          <View style={[styles.bonusNote, { backgroundColor: colors.card, borderColor: colors.primary }]}>
-            <Text style={styles.bonusEmoji}>🪙</Text>
-            <Text style={[styles.bonusText, { color: colors.text }]}>
-              Get <Text style={{ color: colors.primary, fontWeight: '700' }}>100 Diehard Dollars</Text> free when you sign up!
+          {/* Neighborhood Picker */}
+          <View style={styles.inputGroup}>
+            <Text style={[styles.label, { color: colors.text }]}>Rep Your Area</Text>
+            <Text style={[styles.sublabel, { color: colors.textMuted }]}>
+              Which part of the tri-state are you proud to come from? You'll represent your area in neighborhood challenges.
             </Text>
+            <TouchableOpacity
+              style={[
+                styles.inputContainer,
+                { backgroundColor: colors.card, borderColor: colors.border, marginTop: 8 },
+              ]}
+              onPress={() => setShowNeighborhoodPicker(true)}
+            >
+              <Ionicons name="location-outline" size={20} color={colors.textMuted} />
+              <Text style={[styles.input, { color: neighborhood ? colors.text : colors.textMuted }]}>
+                {neighborhood ? NEIGHBORHOODS.find(n => n.value === neighborhood)?.label : 'Choose your area (optional)'}
+              </Text>
+              <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
+            </TouchableOpacity>
           </View>
+
+          {/* Neighborhood Picker Modal */}
+          <Modal
+            visible={showNeighborhoodPicker}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setShowNeighborhoodPicker(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+                <View style={styles.modalHeader}>
+                  <Text style={[styles.modalTitle, { color: colors.text }]}>Rep Your Area</Text>
+                  <TouchableOpacity onPress={() => setShowNeighborhoodPicker(false)}>
+                    <Ionicons name="close" size={24} color={colors.text} />
+                  </TouchableOpacity>
+                </View>
+                <FlatList
+                  data={NEIGHBORHOODS}
+                  keyExtractor={(item) => item.value}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={[
+                        styles.modalItem,
+                        { borderBottomColor: colors.border },
+                        neighborhood === item.value && { backgroundColor: colors.primary + '20' }
+                      ]}
+                      onPress={() => {
+                        setNeighborhood(item.value);
+                        setShowNeighborhoodPicker(false);
+                      }}
+                    >
+                      <Text style={[
+                        styles.modalItemText,
+                        { color: colors.text },
+                        neighborhood === item.value && { color: colors.primary, fontWeight: '600' }
+                      ]}>
+                        {item.label}
+                      </Text>
+                      {neighborhood === item.value && (
+                        <Ionicons name="checkmark" size={20} color={colors.primary} />
+                      )}
+                    </TouchableOpacity>
+                  )}
+                />
+              </View>
+            </View>
+          </Modal>
 
           {/* Submit Button */}
           <TouchableOpacity
@@ -305,7 +382,11 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    marginBottom: 8,
+    marginBottom: 4,
+  },
+  sublabel: {
+    fontSize: 12,
+    lineHeight: 16,
   },
   inputContainer: {
     flexDirection: 'row',
@@ -325,25 +406,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 6,
   },
-  bonusNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    marginBottom: 24,
-    gap: 10,
-  },
-  bonusEmoji: {
-    fontSize: 24,
-  },
-  bonusText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   submitButton: {
+    marginTop: 16,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -370,5 +434,39 @@ const styles = StyleSheet.create({
   footerLink: {
     fontSize: 15,
     fontWeight: '700',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '70%',
+    paddingBottom: 34,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.1)',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  modalItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+  },
+  modalItemText: {
+    fontSize: 16,
   },
 });

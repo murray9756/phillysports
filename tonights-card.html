@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>
+    if (localStorage.getItem('isAdmin') !== 'true') {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-KRBRNKNC97';
+        document.head.appendChild(s);
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-KRBRNKNC97');
+    }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Tonight's Card | PhillySports.com</title>
+    <meta name="description" content="Make your calls on tonight's Philly sports games. Quick predictions, instant results.">
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent-color: #FF8A3D;
+            --accent-dark: #E67330;
+            --dark-bg: #140F0C;
+            --card-bg: #1E1815;
+            --border-color: #3D2E24;
+            --text-primary: #F4E9D8;
+            --text-secondary: #C9B8A2;
+            --text-muted: #8B7355;
+            --eagles-green: #004C54;
+            --phillies-red: #E81828;
+            --sixers-blue: #006BB6;
+            --flyers-orange: #F74902;
+            --success: #4CAF50;
+            --error: #E53935;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; overflow: hidden; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--dark-bg);
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+        }
+        a { color: inherit; text-decoration: none; }
+
+        /* Header */
+        .card-header {
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        .back-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        .card-title {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.5rem;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+        }
+        .progress-text {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        /* Progress bar */
+        .progress-bar {
+            height: 4px;
+            background: var(--border-color);
+            flex-shrink: 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-color);
+            transition: width 0.3s ease;
+        }
+
+        /* Main swipe area */
+        .swipe-container {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+        .calls-wrapper {
+            display: flex;
+            height: 100%;
+            transition: transform 0.3s ease;
+        }
+        .call-slide {
+            min-width: 100%;
+            height: 100%;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Call card */
+        .call-card {
+            width: 100%;
+            max-width: 400px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            padding: 2rem;
+            text-align: center;
+        }
+        .call-meta {
+            display: flex;
+            justify-content: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+        .call-team {
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: white;
+        }
+        .call-team.eagles { background: var(--eagles-green); }
+        .call-team.sixers { background: var(--sixers-blue); }
+        .call-team.phillies { background: var(--phillies-red); }
+        .call-team.flyers { background: var(--flyers-orange); }
+        .call-type {
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: var(--border-color);
+            color: var(--text-secondary);
+        }
+        .call-player {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        .call-stat {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+        .call-line {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 3.5rem;
+            color: var(--accent-color);
+            letter-spacing: 2px;
+            margin: 1rem 0;
+        }
+        .call-opponent {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+        }
+
+        /* Pick buttons */
+        .pick-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        .pick-btn {
+            padding: 1.25rem;
+            border-radius: 12px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 3px solid var(--border-color);
+            background: var(--dark-bg);
+            color: var(--text-primary);
+        }
+        .pick-btn:hover:not(:disabled) {
+            border-color: var(--accent-color);
+            transform: translateY(-2px);
+        }
+        .pick-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+        .pick-btn.selected {
+            border-color: var(--accent-color);
+            background: var(--accent-color);
+            color: var(--dark-bg);
+        }
+        .pick-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Result state */
+        .call-card.result .pick-btn.correct {
+            border-color: var(--success);
+            background: var(--success);
+            color: white;
+        }
+        .call-card.result .pick-btn.incorrect {
+            border-color: var(--error);
+            background: transparent;
+            color: var(--error);
+        }
+        .result-badge {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .call-card.result .result-badge {
+            display: inline-block;
+        }
+        .result-badge.won {
+            background: rgba(76, 175, 80, 0.2);
+            color: var(--success);
+        }
+        .result-badge.lost {
+            background: rgba(229, 57, 53, 0.2);
+            color: var(--error);
+        }
+        .actual-value {
+            display: none;
+            margin-top: 0.75rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        .call-card.result .actual-value {
+            display: block;
+        }
+
+        /* Navigation dots */
+        .nav-dots {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1rem;
+            flex-shrink: 0;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--border-color);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .dot.active {
+            background: var(--accent-color);
+            transform: scale(1.2);
+        }
+        .dot.picked {
+            background: var(--text-muted);
+        }
+
+        /* Bottom actions */
+        .bottom-actions {
+            padding: 1rem 1.5rem 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            flex-shrink: 0;
+            border-top: 1px solid var(--border-color);
+        }
+        .submit-btn {
+            width: 100%;
+            padding: 1rem;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            background: var(--accent-color);
+            color: var(--dark-bg);
+            transition: all 0.2s;
+        }
+        .submit-btn:hover:not(:disabled) {
+            background: var(--accent-dark);
+        }
+        .submit-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .pick-count {
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        /* Swipe hint */
+        .swipe-hint {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-5px); }
+        }
+
+        /* Locked state */
+        .locked-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(20, 15, 12, 0.9);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 1rem;
+            z-index: 10;
+        }
+        .locked-overlay.show {
+            display: flex;
+        }
+        .locked-icon {
+            font-size: 3rem;
+        }
+        .locked-text {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+        .locked-subtext {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* No games state */
+        .no-games {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            padding: 2rem;
+            text-align: center;
+        }
+        .no-games-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+        .no-games h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 2rem;
+            color: var(--accent-color);
+            margin-bottom: 0.5rem;
+        }
+        .no-games p {
+            color: var(--text-muted);
+            max-width: 300px;
+        }
+
+        /* Results summary */
+        .results-summary {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            text-align: center;
+        }
+        .results-summary.show {
+            display: flex;
+        }
+        .results-emoji {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+        .results-title {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 2.5rem;
+            color: var(--accent-color);
+            margin-bottom: 0.5rem;
+        }
+        .results-score {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+        .results-breakdown {
+            display: flex;
+            gap: 2rem;
+            margin-bottom: 1.5rem;
+        }
+        .results-stat {
+            text-align: center;
+        }
+        .results-stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .results-stat-value.correct { color: var(--success); }
+        .results-stat-value.incorrect { color: var(--error); }
+        .results-stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        .share-btn {
+            padding: 0.75rem 2rem;
+            border-radius: 20px;
+            font-weight: 600;
+            background: var(--accent-color);
+            color: var(--dark-bg);
+            border: none;
+            cursor: pointer;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--card-bg);
+            color: var(--text-primary);
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+        .toast.success {
+            border-color: var(--success);
+        }
+        .toast.error {
+            border-color: var(--error);
+        }
+
+        /* Community percentage */
+        .community-stats {
+            display: none;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .call-card.result .community-stats,
+        .call-card.locked .community-stats {
+            display: block;
+        }
+        .community-bar {
+            height: 8px;
+            background: var(--border-color);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+        .community-bar-fill {
+            height: 100%;
+            background: var(--accent-color);
+            transition: width 0.5s ease;
+        }
+        .community-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <header class="card-header">
+        <a href="/" class="back-btn">
+            <span>&larr;</span>
+            <span>Back</span>
+        </a>
+        <div class="card-title">Tonight's Card</div>
+        <div class="progress-text" id="progressText">0/0</div>
+    </header>
+
+    <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+    </div>
+
+    <div class="swipe-container" id="swipeContainer">
+        <div class="calls-wrapper" id="callsWrapper">
+            <!-- Calls will be loaded here -->
+        </div>
+        <div class="locked-overlay" id="lockedOverlay">
+            <div class="locked-icon">&#128274;</div>
+            <div class="locked-text">Card Locked</div>
+            <div class="locked-subtext">Games have started - check back for results!</div>
+        </div>
+    </div>
+
+    <div class="nav-dots" id="navDots"></div>
+
+    <div class="bottom-actions" id="bottomActions">
+        <div class="pick-count" id="pickCount">Select your picks above</div>
+        <button class="submit-btn" id="submitBtn" disabled>Submit Picks</button>
+    </div>
+
+    <div class="results-summary" id="resultsSummary">
+        <div class="results-emoji" id="resultsEmoji"></div>
+        <div class="results-title" id="resultsTitle"></div>
+        <div class="results-score" id="resultsScore"></div>
+        <div class="results-breakdown">
+            <div class="results-stat">
+                <div class="results-stat-value correct" id="correctCount">0</div>
+                <div class="results-stat-label">Correct</div>
+            </div>
+            <div class="results-stat">
+                <div class="results-stat-value incorrect" id="incorrectCount">0</div>
+                <div class="results-stat-label">Wrong</div>
+            </div>
+        </div>
+        <button class="share-btn" id="shareBtn">Share Results</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let card = null;
+        let currentIndex = 0;
+        let picks = {};
+        let isLocked = false;
+        let touchStartX = 0;
+        let touchEndX = 0;
+
+        // Toast
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type + ' show';
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Load the card
+        async function loadCard() {
+            try {
+                const response = await fetch('/api/daily-card');
+                const data = await response.json();
+
+                if (!data.success || !data.card || data.card.status === 'no_games') {
+                    showNoGames();
+                    return;
+                }
+
+                card = data.card;
+                isLocked = card.isLocked;
+
+                // Restore picks from card data
+                if (card.calls) {
+                    card.calls.forEach(call => {
+                        if (call.userPick) {
+                            picks[call.callId] = call.userPick.pick;
+                        }
+                    });
+                }
+
+                renderCalls();
+                updateProgress();
+                setupSwipe();
+
+                if (isLocked) {
+                    document.getElementById('lockedOverlay').classList.add('show');
+                    document.getElementById('bottomActions').style.display = 'none';
+                }
+
+                // Check if all results are in
+                if (card.status === 'completed') {
+                    showResults();
+                }
+            } catch (error) {
+                console.error('Failed to load card:', error);
+                showToast('Failed to load card', 'error');
+            }
+        }
+
+        function showNoGames() {
+            document.getElementById('swipeContainer').innerHTML = `
+                <div class="no-games">
+                    <div class="no-games-icon">&#127944;</div>
+                    <h2>No Philly Games Tonight</h2>
+                    <p>Check back when the Eagles, Sixers, Phillies, or Flyers are playing!</p>
+                </div>
+            `;
+            document.getElementById('bottomActions').style.display = 'none';
+            document.getElementById('navDots').style.display = 'none';
+        }
+
+        function renderCalls() {
+            const wrapper = document.getElementById('callsWrapper');
+            const dots = document.getElementById('navDots');
+
+            if (!card.calls || card.calls.length === 0) {
+                showNoGames();
+                return;
+            }
+
+            wrapper.innerHTML = card.calls.map((call, index) => {
+                const teamClass = call.team.toLowerCase();
+                const isPicked = picks[call.callId];
+                const isResult = call.status === 'settled';
+                const userPick = picks[call.callId];
+
+                let cardClass = 'call-card';
+                if (isResult) cardClass += ' result';
+                if (isLocked) cardClass += ' locked';
+
+                return `
+                    <div class="call-slide">
+                        <div class="${cardClass}" data-call-id="${call.callId}">
+                            <div class="call-meta">
+                                <span class="call-team ${teamClass}">${call.team}</span>
+                                <span class="call-type">${call.type === 'player_prop' ? 'Player Prop' : 'Team Total'}</span>
+                            </div>
+                            ${call.player ? `<div class="call-player">${call.player}</div>` : ''}
+                            <div class="call-stat">${call.statLabel}</div>
+                            <div class="call-line">${call.line}</div>
+                            <div class="call-opponent">vs ${call.opponent}</div>
+                            <div class="pick-buttons">
+                                <button class="pick-btn ${userPick === 'More' ? 'selected' : ''} ${isResult && call.result === 'More' ? 'correct' : ''} ${isResult && userPick === 'More' && call.result !== 'More' ? 'incorrect' : ''}"
+                                        onclick="selectPick('${call.callId}', 'More')"
+                                        ${isLocked || isResult ? 'disabled' : ''}>
+                                    More
+                                </button>
+                                <button class="pick-btn ${userPick === 'Less' ? 'selected' : ''} ${isResult && call.result === 'Less' ? 'correct' : ''} ${isResult && userPick === 'Less' && call.result !== 'Less' ? 'incorrect' : ''}"
+                                        onclick="selectPick('${call.callId}', 'Less')"
+                                        ${isLocked || isResult ? 'disabled' : ''}>
+                                    Less
+                                </button>
+                            </div>
+                            ${isResult ? `
+                                <div class="result-badge ${userPick === call.result ? 'won' : 'lost'}">
+                                    ${userPick === call.result ? '&#10003; Correct!' : '&#10007; Wrong'}
+                                </div>
+                                <div class="actual-value">Actual: ${call.actualValue}</div>
+                            ` : ''}
+                            <div class="community-stats">
+                                <div class="community-labels">
+                                    <span>More ${call.communityStats?.morePercent || 50}%</span>
+                                    <span>Less ${call.communityStats?.lessPercent || 50}%</span>
+                                </div>
+                                <div class="community-bar">
+                                    <div class="community-bar-fill" style="width: ${call.communityStats?.morePercent || 50}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Render dots
+            dots.innerHTML = card.calls.map((call, index) => {
+                const isPicked = picks[call.callId];
+                return `<div class="dot ${index === 0 ? 'active' : ''} ${isPicked ? 'picked' : ''}" data-index="${index}"></div>`;
+            }).join('');
+
+            // Add dot click handlers
+            dots.querySelectorAll('.dot').forEach(dot => {
+                dot.addEventListener('click', () => {
+                    goToSlide(parseInt(dot.dataset.index));
+                });
+            });
+        }
+
+        function selectPick(callId, pick) {
+            if (isLocked) return;
+
+            picks[callId] = pick;
+
+            // Update UI
+            const card = document.querySelector(`[data-call-id="${callId}"]`);
+            card.querySelectorAll('.pick-btn').forEach(btn => {
+                btn.classList.remove('selected');
+                if (btn.textContent.trim() === pick) {
+                    btn.classList.add('selected');
+                }
+            });
+
+            // Update dot
+            const callIndex = window.card.calls.findIndex(c => c.callId === callId);
+            const dot = document.querySelectorAll('.dot')[callIndex];
+            if (dot) dot.classList.add('picked');
+
+            updateProgress();
+
+            // Auto advance after short delay
+            setTimeout(() => {
+                if (currentIndex < window.card.calls.length - 1) {
+                    goToSlide(currentIndex + 1);
+                }
+            }, 300);
+        }
+
+        function updateProgress() {
+            const total = card.calls.length;
+            const picked = Object.keys(picks).length;
+            const percent = (picked / total) * 100;
+
+            document.getElementById('progressText').textContent = `${picked}/${total}`;
+            document.getElementById('progressFill').style.width = `${percent}%`;
+            document.getElementById('pickCount').textContent = picked === total
+                ? 'All picks made!'
+                : `${picked} of ${total} picks made`;
+
+            document.getElementById('submitBtn').disabled = picked < total;
+        }
+
+        function goToSlide(index) {
+            currentIndex = index;
+            const wrapper = document.getElementById('callsWrapper');
+            wrapper.style.transform = `translateX(-${index * 100}%)`;
+
+            // Update dots
+            document.querySelectorAll('.dot').forEach((dot, i) => {
+                dot.classList.toggle('active', i === index);
+            });
+        }
+
+        function setupSwipe() {
+            const container = document.getElementById('swipeContainer');
+
+            container.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+            }, { passive: true });
+
+            container.addEventListener('touchend', (e) => {
+                touchEndX = e.changedTouches[0].screenX;
+                handleSwipe();
+            }, { passive: true });
+        }
+
+        function handleSwipe() {
+            const diff = touchStartX - touchEndX;
+            const threshold = 50;
+
+            if (Math.abs(diff) < threshold) return;
+
+            if (diff > 0 && currentIndex < card.calls.length - 1) {
+                goToSlide(currentIndex + 1);
+            } else if (diff < 0 && currentIndex > 0) {
+                goToSlide(currentIndex - 1);
+            }
+        }
+
+        // Submit picks
+        document.getElementById('submitBtn').addEventListener('click', async () => {
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+
+            try {
+                const picksArray = Object.entries(picks).map(([callId, pick]) => ({
+                    callId,
+                    pick
+                }));
+
+                const response = await fetch('/api/daily-card', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ picks: picksArray })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to submit picks');
+                }
+
+                showToast('Picks submitted! Check back for results.', 'success');
+                submitBtn.textContent = 'Picks Submitted!';
+
+                // Reload to show updated state
+                setTimeout(() => loadCard(), 1500);
+            } catch (error) {
+                showToast(error.message, 'error');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Picks';
+            }
+        });
+
+        function showResults() {
+            const summary = document.getElementById('resultsSummary');
+            const correct = card.calls.filter(c => c.status === 'settled' && picks[c.callId] === c.result).length;
+            const total = card.calls.filter(c => c.status === 'settled').length;
+            const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+            let emoji = '&#128528;'; // Neutral
+            let title = 'Results Are In';
+
+            if (percent >= 80) {
+                emoji = '&#127942;'; // Trophy
+                title = 'Amazing!';
+            } else if (percent >= 60) {
+                emoji = '&#128170;'; // Flex
+                title = 'Nice Work!';
+            } else if (percent >= 40) {
+                emoji = '&#128077;'; // Thumbs up
+                title = 'Not Bad';
+            } else {
+                emoji = '&#128556;'; // Grimace
+                title = 'Tough Night';
+            }
+
+            document.getElementById('resultsEmoji').innerHTML = emoji;
+            document.getElementById('resultsTitle').textContent = title;
+            document.getElementById('resultsScore').textContent = `${correct}/${total} (${percent}%)`;
+            document.getElementById('correctCount').textContent = correct;
+            document.getElementById('incorrectCount').textContent = total - correct;
+
+            document.getElementById('bottomActions').style.display = 'none';
+            summary.classList.add('show');
+        }
+
+        // Share results
+        document.getElementById('shareBtn').addEventListener('click', () => {
+            const correct = card.calls.filter(c => c.status === 'settled' && picks[c.callId] === c.result).length;
+            const total = card.calls.filter(c => c.status === 'settled').length;
+
+            const text = `I got ${correct}/${total} on Tonight's Card at PhillySports.com! 🏆`;
+
+            if (navigator.share) {
+                navigator.share({ text, url: window.location.href });
+            } else {
+                navigator.clipboard.writeText(text + ' ' + window.location.href);
+                showToast('Copied to clipboard!', 'success');
+            }
+        });
+
+        // Initialize
+        loadCard();
+    </script>
+</body>
+</html>

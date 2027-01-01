@@ -67,8 +67,8 @@ export const authService = {
     return response.data;
   },
 
-  register: async (username: string, email: string, password: string) => {
-    const response = await api.post('/auth/register', { username, email, password });
+  register: async (username: string, email: string, password: string, neighborhood?: string) => {
+    const response = await api.post('/auth/register', { username, email, password, neighborhood });
     if (response.data.token) {
       await setToken(response.data.token);
     }

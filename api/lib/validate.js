@@ -19,6 +19,24 @@ export function isValidTeam(team) {
     return validTeams.includes(team?.toLowerCase());
 }
 
+export const VALID_NEIGHBORHOODS = [
+    'center city',
+    'south philly',
+    'northeast',
+    'south jersey',
+    'jersey shore',
+    'pa west suburbs',
+    'bucks county',
+    'delco',
+    'delaware',
+    'other'
+];
+
+export function isValidNeighborhood(neighborhood) {
+    if (!neighborhood) return true; // optional
+    return VALID_NEIGHBORHOODS.includes(neighborhood.toLowerCase());
+}
+
 export function sanitizeString(str, maxLength = 500) {
     if (!str) return '';
     return str
@@ -88,6 +106,10 @@ export function validateProfileUpdate(data) {
 
     if (data.favoriteTeam !== undefined && !isValidTeam(data.favoriteTeam)) {
         errors.push('Invalid team selection');
+    }
+
+    if (data.neighborhood !== undefined && !isValidNeighborhood(data.neighborhood)) {
+        errors.push('Invalid neighborhood selection');
     }
 
     return {

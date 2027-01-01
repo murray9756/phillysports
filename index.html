@@ -65,7 +65,7 @@ a:hover{color:#140F0C}
 </div>
 <nav aria-label="Shortcuts" style="display: flex; gap: 8px">
 <a href="/community/chat.html" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">The Bar</a>
-<a href="#" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">My Calls</a>
+<a href="/tonights-card.html" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">Tonight's Card</a>
 <a href="#" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">Scores</a>
 <a href="/cards/" style="padding: 12px 18px; border: 1px solid #4A3426; border-radius: 999px; font-size: 14px; font-weight: 600; color: #F4E9D8">My Cards</a>
 <a href="/index-dynamic.html" style="padding: 12px 10px; font-size: 13px; font-weight: 500; color: #C9B8A2; text-decoration: underline; text-underline-offset: 3px">News &amp; Scores</a>
@@ -91,9 +91,9 @@ a:hover{color:#140F0C}
   <a href="/flyers"><polygon points="734.6,285.3 778.9,269.6 774.8,309.1 729.3,325.4"><title>Flyers</title></polygon></a>
 </svg>
 
-<a href="#" class="tag" style="left: 308px; top: 572px; background: #FF8A3D; box-shadow: 0 4px 0 #7A3A14, 0 6px 14px rgba(0,0,0,0.25)">
+<a href="/tonights-card.html" class="tag" id="callBoothTag" style="left: 308px; top: 572px; background: #FF8A3D; box-shadow: 0 4px 0 #7A3A14, 0 6px 14px rgba(0,0,0,0.25)">
 <span style="font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 1px">The Call Booth</span>
-<span style="font-size: 12px; font-weight: 600">Tonight's Card - coming soon</span>
+<span style="font-size: 12px; font-weight: 600" id="callBoothStatus">Tonight's Card</span>
 </a>
 
 <a href="/index-dynamic.html" class="tag" style="left: 556px; top: 654px; background: #F4E9D8; box-shadow: 0 4px 0 #8B5A2B, 0 6px 14px rgba(0,0,0,0.25)">
@@ -138,5 +138,39 @@ a:hover{color:#140F0C}
 </div>
 
 </div>
+
+<script>
+// Check for tonight's card status
+async function updateCallBooth() {
+    try {
+        const response = await fetch('/api/daily-card');
+        const data = await response.json();
+        const statusEl = document.getElementById('callBoothStatus');
+
+        if (data.success && data.card) {
+            if (data.card.status === 'no_games') {
+                statusEl.textContent = 'No games tonight';
+            } else if (data.card.status === 'completed') {
+                statusEl.textContent = 'Results are in!';
+            } else if (data.card.isLocked) {
+                statusEl.textContent = 'Games in progress';
+            } else {
+                const picked = data.card.userPickCount || 0;
+                const total = data.card.calls?.length || 0;
+                if (picked > 0) {
+                    statusEl.textContent = `${picked}/${total} picks made`;
+                } else {
+                    statusEl.textContent = `Make your ${total} calls!`;
+                }
+            }
+        } else {
+            statusEl.textContent = 'Check back later';
+        }
+    } catch (e) {
+        // Silently fail - keep default text
+    }
+}
+updateCallBooth();
+</script>
 </body>
 </html>

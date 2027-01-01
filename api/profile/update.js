@@ -43,7 +43,7 @@ export default async function handler(req, res) {
             return res.status(405).json({ error: 'Method not allowed' });
         }
 
-        const { displayName, bio, favoriteTeam, profilePhoto, email, currentPassword, newPassword } = req.body;
+        const { displayName, bio, favoriteTeam, neighborhood, profilePhoto, email, currentPassword, newPassword } = req.body;
 
         if (newPassword) {
             if (!currentPassword) {
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
             return res.status(200).json({ message: 'Password updated successfully' });
         }
 
-        const validation = validateProfileUpdate({ email, bio, favoriteTeam });
+        const validation = validateProfileUpdate({ email, bio, favoriteTeam, neighborhood });
         if (!validation.isValid) {
             return res.status(400).json({ error: validation.errors[0] });
         }
@@ -80,6 +80,7 @@ export default async function handler(req, res) {
         if (displayName !== undefined) updateData.displayName = sanitizeString(displayName, 50);
         if (bio !== undefined) updateData.bio = sanitizeString(bio, 500);
         if (favoriteTeam !== undefined) updateData.favoriteTeam = favoriteTeam || null;
+        if (neighborhood !== undefined) updateData.neighborhood = neighborhood ? neighborhood.toLowerCase() : null;
         if (profilePhoto !== undefined) updateData.profilePhoto = profilePhoto;
         if (email !== undefined) updateData.email = email.toLowerCase();
 

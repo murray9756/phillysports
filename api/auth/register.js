@@ -1,6 +1,6 @@
 import { getCollection } from '../lib/mongodb.js';
 import { hashPassword, generateToken, setAuthCookie } from '../lib/auth.js';
-import { validateRegistration, sanitizeString } from '../lib/validate.js';
+import { validateRegistration, sanitizeString, isValidNeighborhood } from '../lib/validate.js';
 import { rateLimit } from '../lib/rateLimit.js';
 
 export default async function handler(req, res) {
@@ -21,11 +21,15 @@ export default async function handler(req, res) {
     if (!allowed) return;
 
     try {
-        const { username, email, password, favoriteTeam } = req.body;
+        const { username, email, password, favoriteTeam, neighborhood } = req.body;
 
         const validation = validateRegistration({ username, email, password });
         if (!validation.isValid) {
             return res.status(400).json({ error: validation.errors[0] });
+        }
+
+        if (neighborhood && !isValidNeighborhood(neighborhood)) {
+            return res.status(400).json({ error: 'Invalid neighborhood selection' });
         }
 
         const users = await getCollection('users');
@@ -51,6 +55,7 @@ export default async function handler(req, res) {
             email: email.toLowerCase(),
             password: hashedPassword,
             favoriteTeam: favoriteTeam || null,
+            neighborhood: neighborhood ? neighborhood.toLowerCase() : null,
             displayName: sanitizeString(username, 50),
             profilePhoto: null,
             bio: '',
@@ -83,7 +88,8 @@ export default async function handler(req, res) {
                 username: newUser.username,
                 email: newUser.email,
                 displayName: newUser.displayName,
-                favoriteTeam: newUser.favoriteTeam
+                favoriteTeam: newUser.favoriteTeam,
+                neighborhood: newUser.neighborhood
             }
         });
     } catch (error) {

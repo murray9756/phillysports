@@ -58,6 +58,14 @@
     {
       "path": "/api/cron/bartender-rounds",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/generate-daily-card",
+      "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/score-daily-card",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

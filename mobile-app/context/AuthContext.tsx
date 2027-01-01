@@ -11,6 +11,7 @@ interface User {
   bio?: string;
   profilePicture?: string;
   badges?: string[];
+  neighborhood?: string;
 }
 
 interface AuthContextType {
@@ -19,7 +20,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   loginWithToken: (token: string) => Promise<{ success: boolean; error?: string }>;
-  register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  register: (username: string, email: string, password: string, neighborhood?: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateCoinBalance: (newBalance: number) => void;
@@ -100,9 +101,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return await biometricService.enableBiometricLogin(user.email, token);
   };
 
-  const register = async (username: string, email: string, password: string) => {
+  const register = async (username: string, email: string, password: string, neighborhood?: string) => {
     try {
-      const response = await authService.register(username, email, password);
+      const response = await authService.register(username, email, password, neighborhood);
       if (response.user) {
         setUser(response.user);
         return { success: true };
