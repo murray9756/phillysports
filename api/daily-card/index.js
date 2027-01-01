@@ -1,11 +1,26 @@
 // Daily Card API - Get today's card and submit picks
-// GET: Fetch today's card with calls
+// GET: Fetch today's card with calls (includes live stats during games)
 // POST: Submit user's picks
 
 import { ObjectId } from 'mongodb';
 import { getCollection } from '../lib/mongodb.js';
 import { verifyToken, getTokenFromRequest } from '../lib/auth.js';
 import { toDateStringET } from '../lib/timezone.js';
+import { fetchBoxScore } from '../lib/espn-stats.js';
+
+const ESPN_SPORT_PATHS = {
+    NFL: { sport: 'football', league: 'nfl' },
+    NBA: { sport: 'basketball', league: 'nba' },
+    MLB: { sport: 'baseball', league: 'mlb' },
+    NHL: { sport: 'hockey', league: 'nhl' }
+};
+
+const STAT_MAPPINGS = {
+    NBA: { points: 'Points', rebounds: 'Rebounds', assists: 'Assists', threes: 'ThreePointersMade' },
+    NFL: { passingYards: 'PassingYards', rushingYards: 'RushingYards', receivingYards: 'ReceivingYards', receptions: 'Receptions' },
+    MLB: { hits: 'Hits', rbi: 'RunsBattedIn', runs: 'Runs', strikeouts: 'PitcherStrikeouts' },
+    NHL: { goals: 'Goals', assists: 'Assists', shots: 'ShotsOnGoal', saves: 'Saves' }
+};
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -23,6 +38,59 @@ export default async function handler(req, res) {
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
+}
+
+/**
+ * Fetch live game status from ESPN
+ */
+async function fetchGameStatus(sport, espnId) {
+    const paths = ESPN_SPORT_PATHS[sport];
+    if (!paths) return null;
+
+    const url = `https://site.api.espn.com/apis/site/v2/sports/${paths.sport}/${paths.league}/summary?event=${espnId}`;
+
+    try {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+
+        const data = await response.json();
+        const comp = data.header?.competitions?.[0];
+        if (!comp) return null;
+
+        const status = comp.status;
+        return {
+            inProgress: status?.type?.state === 'in',
+            isComplete: status?.type?.completed === true,
+            period: status?.period || 0,
+            clock: status?.displayClock || '',
+            statusText: status?.type?.shortDetail || ''
+        };
+    } catch (error) {
+        return null;
+    }
+}
+
+/**
+ * Get player's current stats from live box score
+ */
+async function getLivePlayerStat(sport, espnId, playerName, statType) {
+    try {
+        const boxScore = await fetchBoxScore(sport, espnId);
+        if (!boxScore || boxScore.length === 0) return null;
+
+        const normalizedSearch = playerName.toLowerCase().replace(/\./g, '').trim();
+        const player = boxScore.find(p => {
+            const normalizedName = (p.name || '').toLowerCase().replace(/\./g, '').trim();
+            return normalizedName.includes(normalizedSearch) || normalizedSearch.includes(normalizedName);
+        });
+
+        if (!player?.stats) return null;
+
+        const key = STAT_MAPPINGS[sport]?.[statType];
+        return key ? (player.stats[key] ?? null) : null;
+    } catch (error) {
+        return null;
+    }
 }
 
 /**
@@ -65,18 +133,40 @@ async function handleGetCard(req, res) {
         const now = new Date();
         const isLocked = card.locksAt && now >= new Date(card.locksAt);
 
-        // Add user pick status to each call
-        const callsWithPicks = card.calls.map(call => {
-            const userPick = userPicks.find(p => p.callId === call.callId);
+        // Check if we should fetch live stats (games in progress, user has picks)
+        const shouldFetchLive = isLocked && userPicks.length > 0 && card.status !== 'completed';
 
-            // Calculate community percentages for settled calls or after lock
-            let communityStats = null;
-            if (call.status === 'settled' || isLocked) {
-                // Would fetch from aggregated stats - for now return placeholder
-                communityStats = {
-                    morePercent: 50,
-                    lessPercent: 50
-                };
+        // Group calls by game for efficient fetching
+        const gameStatusCache = {};
+        const liveStatsCache = {};
+
+        if (shouldFetchLive) {
+            // Fetch game statuses
+            const uniqueGames = [...new Set(card.calls.map(c => `${c.sport}-${c.gameEspnId}`))];
+            await Promise.all(uniqueGames.map(async (key) => {
+                const [sport, espnId] = key.split('-');
+                gameStatusCache[key] = await fetchGameStatus(sport, espnId);
+            }));
+        }
+
+        // Add user pick status and live stats to each call
+        const callsWithPicks = await Promise.all(card.calls.map(async (call) => {
+            const userPick = userPicks.find(p => p.callId === call.callId);
+            const gameKey = `${call.sport}-${call.gameEspnId}`;
+            const gameStatus = gameStatusCache[gameKey];
+
+            let liveStats = null;
+
+            // Fetch live stats for player props during games
+            if (shouldFetchLive && gameStatus?.inProgress && call.type === 'player_prop' && call.player) {
+                const currentValue = await getLivePlayerStat(call.sport, call.gameEspnId, call.player, call.stat);
+                if (currentValue !== null) {
+                    liveStats = {
+                        current: currentValue,
+                        line: call.line,
+                        progress: Math.min(100, (currentValue / call.line) * 100)
+                    };
+                }
             }
 
             return {
@@ -86,9 +176,10 @@ async function handleGetCard(req, res) {
                     status: userPick.status,
                     submittedAt: userPick.submittedAt
                 } : null,
-                communityStats
+                gameStatus: gameStatus || null,
+                liveStats
             };
-        });
+        }));
 
         // Update card status if should be locked
         if (isLocked && card.status === 'active') {

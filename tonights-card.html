@@ -900,51 +900,106 @@
             }
         });
 
+        let trackingInterval = null;
+
         function showTracking() {
             // Hide swiper, dots, nav arrows, bottom actions
             document.getElementById('navDots').style.display = 'none';
             document.getElementById('navArrows').style.display = 'none';
             document.getElementById('bottomActions').style.display = 'none';
 
-            // Build single-page tracking view
+            renderTrackingView();
+
+            // Poll for live updates every 2 minutes
+            if (!trackingInterval) {
+                trackingInterval = setInterval(refreshTracking, 120000);
+            }
+        }
+
+        async function refreshTracking() {
+            try {
+                const response = await fetch('/api/daily-card', { credentials: 'include' });
+                const data = await response.json();
+                if (data.success && data.card) {
+                    card = data.card;
+                    // Restore picks
+                    card.calls.forEach(call => {
+                        if (call.userPick) picks[call.callId] = call.userPick.pick;
+                    });
+                    renderTrackingView();
+                }
+            } catch (e) {}
+        }
+
+        function renderTrackingView() {
             const container = document.getElementById('swipeContainer');
             container.style.overflow = 'auto';
+
+            // Check if any games are live
+            const hasLiveGames = card.calls.some(c => c.gameStatus?.inProgress);
+            const headerText = hasLiveGames ? 'Live Tracking' : 'Picks Locked In';
+            const subText = hasLiveGames ? 'Updates every 2 min' : 'Waiting for games to start';
 
             let html = `
                 <div style="padding: 1.5rem; max-width: 500px; margin: 0 auto;">
                     <div style="text-align: center; margin-bottom: 1.5rem;">
-                        <div style="font-size: 2rem; margin-bottom: 0.5rem;">&#128274;</div>
-                        <div style="font-family: 'Bebas Neue', sans-serif; font-size: 1.75rem; color: var(--accent-color);">Picks Locked In</div>
-                        <div style="font-size: 0.9rem; color: var(--text-muted);">Check back after games for results</div>
+                        <div style="font-size: 2rem; margin-bottom: 0.5rem;">${hasLiveGames ? '&#127944;' : '&#128274;'}</div>
+                        <div style="font-family: 'Bebas Neue', sans-serif; font-size: 1.75rem; color: var(--accent-color);">${headerText}</div>
+                        <div style="font-size: 0.9rem; color: var(--text-muted);">${subText}</div>
                     </div>
             `;
 
             card.calls.forEach(call => {
                 const userPick = picks[call.callId];
-                const morePercent = call.communityStats?.morePercent || 50;
-                const lessPercent = call.communityStats?.lessPercent || 50;
-                const teamClass = call.team.toLowerCase();
+                const gs = call.gameStatus;
+                const live = call.liveStats;
+
+                // Status badge
+                let statusBadge = '';
+                if (gs?.isComplete) {
+                    statusBadge = '<span style="background: var(--success); color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600;">FINAL</span>';
+                } else if (gs?.inProgress) {
+                    statusBadge = `<span style="background: var(--error); color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600;">LIVE ${gs.statusText || ''}</span>`;
+                } else {
+                    statusBadge = '<span style="color: var(--text-muted); font-size: 0.75rem;">Pending</span>';
+                }
+
+                // Progress bar for live stats
+                let progressHtml = '';
+                if (live && gs?.inProgress) {
+                    const pct = Math.min(100, live.progress);
+                    const color = live.current >= call.line ? 'var(--success)' : 'var(--accent-color)';
+                    progressHtml = `
+                        <div style="margin-top: 0.5rem;">
+                            <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
+                                <span style="font-weight: 700; color: ${color};">${live.current}</span>
+                                <span style="color: var(--text-muted);">/ ${call.line}</span>
+                            </div>
+                            <div style="height: 8px; background: var(--border-color); border-radius: 4px; overflow: hidden;">
+                                <div style="height: 100%; width: ${pct}%; background: ${color}; transition: width 0.5s;"></div>
+                            </div>
+                        </div>
+                    `;
+                }
 
                 html += `
                     <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                             <div>
                                 <span style="font-weight: 700;">${call.player || call.team}</span>
                                 <span style="color: var(--text-muted); font-size: 0.85rem;"> · ${call.statLabel}</span>
                             </div>
-                            <span style="font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; color: var(--accent-color);">${call.line}</span>
+                            ${statusBadge}
                         </div>
-                        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
                             <div style="flex: 1; padding: 0.5rem; border-radius: 8px; text-align: center; font-weight: 600; ${userPick === 'More' ? 'background: var(--accent-color); color: var(--dark-bg);' : 'background: var(--dark-bg); border: 1px solid var(--border-color); color: var(--text-muted);'}">
-                                More
+                                More ${call.line}
                             </div>
                             <div style="flex: 1; padding: 0.5rem; border-radius: 8px; text-align: center; font-weight: 600; ${userPick === 'Less' ? 'background: var(--accent-color); color: var(--dark-bg);' : 'background: var(--dark-bg); border: 1px solid var(--border-color); color: var(--text-muted);'}">
-                                Less
+                                Less ${call.line}
                             </div>
                         </div>
-                        <div style="font-size: 0.8rem; color: var(--text-muted); text-align: center;">
-                            vs ${call.opponent}
-                        </div>
+                        ${progressHtml}
                     </div>
                 `;
             });
