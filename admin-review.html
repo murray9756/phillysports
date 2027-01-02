@@ -343,6 +343,7 @@
         let cards = [];
         let currentIndex = 0;
         let reviewStatus = {}; // cardId -> 'confirmed' | 'flagged'
+        let cardDetailsCache = {}; // id -> full card details
 
         // Load from localStorage
         function loadProgress() {
@@ -381,7 +382,21 @@
             }
         }
 
-        function showCard(index) {
+        async function fetchCardDetails(cardId) {
+            if (cardDetailsCache[cardId]) {
+                return cardDetailsCache[cardId];
+            }
+            try {
+                const response = await fetch(`/api/cards/${cardId}`);
+                const data = await response.json();
+                cardDetailsCache[cardId] = data;
+                return data;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function showCard(index) {
             if (index < 0) index = 0;
             if (index >= cards.length) index = cards.length - 1;
             currentIndex = index;
@@ -411,22 +426,29 @@
             // Update title
             document.getElementById('cardTitle').textContent = card.t || card.title || 'Untitled';
 
-            // Update images
+            // Show loading state for images
             const frontBox = document.getElementById('frontImage');
             const backBox = document.getElementById('backImage');
+            frontBox.innerHTML = '<span>Loading...</span>';
+            backBox.innerHTML = '<span>Loading...</span>';
 
-            if (card.img) {
-                frontBox.innerHTML = `<img src="${card.img}" alt="Front">`;
+            // Fetch full card details for images
+            const details = await fetchCardDetails(card.id);
+
+            // Update images from full details
+            const frontUrl = details?.images?.front?.renditions?.md || details?.images?.front?.renditions?.sm || card.img;
+            const backUrl = details?.images?.back?.renditions?.md || details?.images?.back?.renditions?.sm;
+
+            if (frontUrl) {
+                frontBox.innerHTML = `<img src="${frontUrl}" alt="Front">`;
                 frontBox.classList.remove('no-image');
             } else {
                 frontBox.innerHTML = '<span>No front image</span>';
                 frontBox.classList.add('no-image');
             }
 
-            // Back image - try to construct from front
-            const backUrl = card.img ? card.img.replace('/front/', '/back/') : null;
-            if (backUrl && card.img) {
-                backBox.innerHTML = `<img src="${backUrl}" alt="Back" onerror="this.parentElement.innerHTML='<span>No back image</span>'; this.parentElement.classList.add('no-image');">`;
+            if (backUrl) {
+                backBox.innerHTML = `<img src="${backUrl}" alt="Back">`;
                 backBox.classList.remove('no-image');
             } else {
                 backBox.innerHTML = '<span>No back image</span>';
@@ -443,6 +465,11 @@
                 <span class="meta-label">Sport:</span><span class="meta-value">${card.sport || 'Unknown'}</span>
                 <span class="meta-label">Grade:</span><span class="meta-value">${card.gr || 'Raw'}</span>
             `;
+
+            // Prefetch next card
+            if (index + 1 < cards.length) {
+                fetchCardDetails(cards[index + 1].id);
+            }
         }
 
         function updateStats() {
@@ -456,13 +483,13 @@
             document.getElementById('reviewProgress').textContent = confirmed + flagged;
         }
 
-        function markConfirmed() {
+        async function markConfirmed() {
             const card = cards[currentIndex];
             if (card) {
                 reviewStatus[card.id] = 'confirmed';
                 saveProgress();
                 updateStats();
-                showCard(currentIndex);
+                await showCard(currentIndex);
                 // Auto-advance
                 if (currentIndex < cards.length - 1) {
                     nextCard();
@@ -470,13 +497,13 @@
             }
         }
 
-        function markFlagged() {
+        async function markFlagged() {
             const card = cards[currentIndex];
             if (card) {
                 reviewStatus[card.id] = 'flagged';
                 saveProgress();
                 updateStats();
-                showCard(currentIndex);
+                await showCard(currentIndex);
                 // Auto-advance
                 if (currentIndex < cards.length - 1) {
                     nextCard();
