@@ -366,10 +366,24 @@
 
         async function loadCards() {
             try {
-                // Load collection.json directly to get ALL cards (API paginates at 500)
-                const response = await fetch('/cards/data/collection.json');
-                const data = await response.json();
-                cards = data.items || [];
+                // Fetch ALL pages from the API (500 per page)
+                cards = [];
+                let page = 1;
+                let hasMore = true;
+
+                while (hasMore) {
+                    document.getElementById('loading').textContent = `Loading cards... (page ${page})`;
+                    const response = await fetch(`/api/cards?page=${page}`);
+                    const data = await response.json();
+                    const pageItems = data.items || [];
+                    cards.push(...pageItems);
+
+                    hasMore = data.pages?.next != null;
+                    page++;
+
+                    // Safety limit
+                    if (page > 20) break;
+                }
 
                 loadProgress();
 
