@@ -366,7 +366,8 @@
 
         async function loadCards() {
             try {
-                const response = await fetch('/api/cards');
+                // Load collection.json directly to get ALL cards (API paginates at 500)
+                const response = await fetch('/cards/data/collection.json');
                 const data = await response.json();
                 cards = data.items || [];
 
