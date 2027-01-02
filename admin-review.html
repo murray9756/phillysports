@@ -287,6 +287,7 @@
                     <div class="summary-value" id="pendingCount">0</div>
                     <div class="summary-label">Pending</div>
                 </div>
+                <button class="action-btn skip" onclick="resetAll()" style="margin-left: auto;">Reset All</button>
             </div>
 
             <div class="search-box">
@@ -529,6 +530,17 @@
             if (num >= 1 && num <= cards.length) {
                 showCard(num - 1);
                 input.value = '';
+            }
+        }
+
+        function resetAll() {
+            if (confirm('Reset all review progress? This cannot be undone.')) {
+                reviewStatus = {};
+                currentIndex = 0;
+                localStorage.removeItem('cardReviewStatus');
+                localStorage.removeItem('cardReviewIndex');
+                updateStats();
+                showCard(0);
             }
         }
 
