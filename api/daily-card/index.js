@@ -9,10 +9,10 @@ import { toDateStringET } from '../lib/timezone.js';
 import { fetchBoxScore } from '../lib/espn-stats.js';
 
 const ESPN_SPORT_PATHS = {
-    NFL: { sport: 'football', league: 'nfl' },
-    NBA: { sport: 'basketball', league: 'nba' },
-    MLB: { sport: 'baseball', league: 'mlb' },
-    NHL: { sport: 'hockey', league: 'nhl' }
+    football: { sport: 'football', league: 'nfl' },
+    basketball: { sport: 'basketball', league: 'nba' },
+    baseball: { sport: 'baseball', league: 'mlb' },
+    hockey: { sport: 'hockey', league: 'nhl' }
 };
 
 const STAT_MAPPINGS = {
