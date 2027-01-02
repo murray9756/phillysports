@@ -378,7 +378,7 @@
                     const pageItems = data.items || [];
                     cards.push(...pageItems);
 
-                    hasMore = data.pages?.next != null;
+                    hasMore = data.page?.next != null;
                     page++;
 
                     // Safety limit
