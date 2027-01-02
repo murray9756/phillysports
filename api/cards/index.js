@@ -5,6 +5,7 @@
  * POST /api/cards - Create a new item (authenticated)
  */
 
+import { ObjectId } from 'mongodb';
 import { getCollection } from '../lib/mongodb.js';
 import { authenticate } from '../lib/auth.js';
 import { ITEM_TYPES, getTypeLabel, getTypeIcon } from '../lib/item-types.js';
@@ -193,6 +194,17 @@ export default async function handler(req, res) {
         if (req.method === 'GET') {
             if (req.query.mine === '1') return await listOwnCards(req, res, cards);
 
+            // Admin mode - show ALL cards including pending/hidden
+            let adminMode = false;
+            if (req.query.admin === '1') {
+                const user = await authenticate(req);
+                if (user) {
+                    const users = await getCollection('users');
+                    const admin = await users.findOne({ _id: new ObjectId(user.userId) });
+                    adminMode = admin?.isAdmin === true;
+                }
+            }
+
             // Get collection index
             const { owner, sport } = req.query;
             if ([owner, sport].some(v => v !== undefined && (typeof v !== 'string' || v.length > 80))) {
@@ -221,7 +233,7 @@ export default async function handler(req, res) {
             let skipped = 0;
             for await (const doc of cursor) {
                 if (++seen > most) break;
-                if (doc?.hidden === true || !isApproved(doc)) continue;
+                if (!adminMode && (doc?.hidden === true || !isApproved(doc))) continue;
                 const item = readCardSafely(doc, card => {
                     const row = cardToIndexItem(withEstimate(card));
                     stats?.add(row, card.updatedAt);

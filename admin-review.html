@@ -373,7 +373,7 @@
 
                 while (hasMore) {
                     document.getElementById('loading').textContent = `Loading cards... (page ${page})`;
-                    const response = await fetch(`/api/cards?page=${page}`);
+                    const response = await fetch(`/api/cards?page=${page}&admin=1`, { credentials: 'include' });
                     const data = await response.json();
                     const pageItems = data.items || [];
                     cards.push(...pageItems);
