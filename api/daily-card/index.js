@@ -59,13 +59,34 @@ async function fetchGameStatus(sport, espnId) {
 
         const status = comp.status;
 
-        // Get team scores
+        // Get team scores with multiple name variations
         const scores = {};
+        const TEAM_ALIASES = {
+            'philadelphia 76ers': ['sixers', '76ers', 'phi'],
+            'milwaukee bucks': ['bucks', 'mil'],
+            'los angeles lakers': ['lakers', 'lal'],
+            'boston celtics': ['celtics', 'bos'],
+            'golden state warriors': ['warriors', 'gsw', 'gs'],
+            'miami heat': ['heat', 'mia'],
+            'chicago bulls': ['bulls', 'chi'],
+            'new york knicks': ['knicks', 'nyk', 'ny'],
+            'brooklyn nets': ['nets', 'bkn'],
+            'toronto raptors': ['raptors', 'tor'],
+            'philadelphia eagles': ['eagles', 'phi'],
+            'philadelphia phillies': ['phillies', 'phi'],
+            'philadelphia flyers': ['flyers', 'phi']
+        };
         for (const team of comp.competitors || []) {
-            const teamName = team.team?.displayName || team.team?.name || '';
-            const abbrev = team.team?.abbreviation || '';
-            scores[teamName.toLowerCase()] = parseInt(team.score) || 0;
-            scores[abbrev.toLowerCase()] = parseInt(team.score) || 0;
+            const teamName = (team.team?.displayName || team.team?.name || '').toLowerCase();
+            const abbrev = (team.team?.abbreviation || '').toLowerCase();
+            const score = parseInt(team.score) || 0;
+            scores[teamName] = score;
+            scores[abbrev] = score;
+            // Add aliases
+            const aliases = TEAM_ALIASES[teamName] || [];
+            for (const alias of aliases) {
+                scores[alias] = score;
+            }
         }
 
         return {
@@ -83,11 +104,13 @@ async function fetchGameStatus(sport, espnId) {
 
 /**
  * Get player's current stats from live box score
+ * Returns 0 if player not found (hasn't played yet) - game is in progress so 0 is valid
  */
 async function getLivePlayerStat(sport, espnId, playerName, statType) {
     try {
         const boxScore = await fetchBoxScore(sport, espnId);
-        if (!boxScore || boxScore.length === 0) return null;
+        // If game in progress but no box score data yet, return 0
+        if (!boxScore || boxScore.length === 0) return 0;
 
         const normalizedSearch = playerName.toLowerCase().replace(/\./g, '').trim();
         const player = boxScore.find(p => {
@@ -95,10 +118,11 @@ async function getLivePlayerStat(sport, espnId, playerName, statType) {
             return normalizedName.includes(normalizedSearch) || normalizedSearch.includes(normalizedName);
         });
 
-        if (!player?.stats) return null;
+        // Player not in box score = hasn't played yet = 0 stats
+        if (!player?.stats) return 0;
 
         const key = STAT_MAPPINGS[sport]?.[statType];
-        return key ? (player.stats[key] ?? null) : null;
+        return key ? (player.stats[key] ?? 0) : 0;
     } catch (error) {
         return null;
     }
