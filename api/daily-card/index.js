@@ -58,12 +58,23 @@ async function fetchGameStatus(sport, espnId) {
         if (!comp) return null;
 
         const status = comp.status;
+
+        // Get team scores
+        const scores = {};
+        for (const team of comp.competitors || []) {
+            const teamName = team.team?.displayName || team.team?.name || '';
+            const abbrev = team.team?.abbreviation || '';
+            scores[teamName.toLowerCase()] = parseInt(team.score) || 0;
+            scores[abbrev.toLowerCase()] = parseInt(team.score) || 0;
+        }
+
         return {
             inProgress: status?.type?.state === 'in',
             isComplete: status?.type?.completed === true,
             period: status?.period || 0,
             clock: status?.displayClock || '',
-            statusText: status?.type?.shortDetail || ''
+            statusText: status?.type?.shortDetail || '',
+            scores
         };
     } catch (error) {
         return null;
@@ -157,9 +168,19 @@ async function handleGetCard(req, res) {
 
             let liveStats = null;
 
-            // Fetch live stats for player props during games
-            if (shouldFetchLive && gameStatus?.inProgress && call.type === 'player_prop' && call.player) {
-                const currentValue = await getLivePlayerStat(call.sport, call.gameEspnId, call.player, call.stat);
+            // Fetch live stats during games
+            if (shouldFetchLive && gameStatus?.inProgress) {
+                let currentValue = null;
+
+                if (call.type === 'player_prop' && call.player) {
+                    // Player prop - get player's stat from box score
+                    currentValue = await getLivePlayerStat(call.sport, call.gameEspnId, call.player, call.stat);
+                } else if (call.type === 'team_total' && call.team && gameStatus.scores) {
+                    // Team total - get team's score
+                    const teamKey = call.team.toLowerCase();
+                    currentValue = gameStatus.scores[teamKey] ?? null;
+                }
+
                 if (currentValue !== null) {
                     liveStats = {
                         current: currentValue,
