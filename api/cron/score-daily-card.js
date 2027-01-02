@@ -129,10 +129,12 @@ function evaluateCall(call, actualValue) {
     // We need to check user picks against actual
     const line = call.line;
 
+    // "More" means >= line (e.g., "2+ assists" wins on 2, 3, 4...)
+    // "Less" means < line (e.g., "under 2" wins on 0, 1)
     return {
         actualValue,
         line,
-        result: actualValue > line ? 'More' : actualValue < line ? 'Less' : 'Push'
+        result: actualValue >= line ? 'More' : 'Less'
     };
 }
 
@@ -324,14 +326,13 @@ async function scoreUserPicks(userCalls, date, callId, correctAnswer) {
 
     for (const pick of picks) {
         const isCorrect = pick.pick === correctAnswer;
-        const isPush = correctAnswer === 'Push';
 
         // Update pick status
         await userCalls.updateOne(
             { _id: pick._id },
             {
                 $set: {
-                    status: isPush ? 'push' : (isCorrect ? 'won' : 'lost'),
+                    status: isCorrect ? 'won' : 'lost',
                     correctAnswer,
                     scoredAt: new Date()
                 }
@@ -339,7 +340,7 @@ async function scoreUserPicks(userCalls, date, callId, correctAnswer) {
         );
 
         // Award coins for correct picks (no penalty for losses in this version)
-        if (isCorrect && !isPush) {
+        if (isCorrect) {
             const CORRECT_PICK_REWARD = 25; // 25 DD per correct call
 
             await addCoins(
