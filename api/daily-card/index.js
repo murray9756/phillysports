@@ -9,17 +9,17 @@ import { toDateStringET } from '../lib/timezone.js';
 import { fetchBoxScore } from '../lib/espn-stats.js';
 
 const ESPN_SPORT_PATHS = {
-    football: { sport: 'football', league: 'nfl' },
-    basketball: { sport: 'basketball', league: 'nba' },
-    baseball: { sport: 'baseball', league: 'mlb' },
-    hockey: { sport: 'hockey', league: 'nhl' }
+    NFL: { sport: 'football', league: 'nfl' },
+    NBA: { sport: 'basketball', league: 'nba' },
+    MLB: { sport: 'baseball', league: 'mlb' },
+    NHL: { sport: 'hockey', league: 'nhl' }
 };
 
 const STAT_MAPPINGS = {
-    basketball: { points: 'Points', rebounds: 'Rebounds', assists: 'Assists', threes: 'ThreePointersMade' },
-    football: { passingYards: 'PassingYards', rushingYards: 'RushingYards', receivingYards: 'ReceivingYards', receptions: 'Receptions' },
-    baseball: { hits: 'Hits', rbi: 'RunsBattedIn', runs: 'Runs', strikeouts: 'PitcherStrikeouts' },
-    hockey: { goals: 'Goals', assists: 'Assists', shots: 'ShotsOnGoal', saves: 'Saves' }
+    NBA: { points: 'Points', rebounds: 'Rebounds', assists: 'Assists', threes: 'ThreePointersMade' },
+    NFL: { passingYards: 'PassingYards', rushingYards: 'RushingYards', receivingYards: 'ReceivingYards', receptions: 'Receptions' },
+    MLB: { hits: 'Hits', rbi: 'RunsBattedIn', runs: 'Runs', strikeouts: 'PitcherStrikeouts' },
+    NHL: { goals: 'Goals', assists: 'Assists', shots: 'ShotsOnGoal', saves: 'Saves' }
 };
 
 export default async function handler(req, res) {
